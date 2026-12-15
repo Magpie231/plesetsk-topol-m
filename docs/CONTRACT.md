@@ -1,6 +1,6 @@
 # CONTRACT — Plesetsk Topol-M Production Bible
 
-> **Status:** Contract v1.4, Phase 1 reference lock (pending Fable audit) · 2026-12-16
+> **Status:** Contract v1.5, Phase 1 signed off · 2026-12-16
 > **Authority:** This file is the single source of truth for the project. Where any other file
 > (README, code comment, agent prompt, chat message) disagrees with it, this file wins.
 > **Keywords:** MUST / MUST NOT / SHOULD are used as in RFC 2119. Every MUST is enforced by a
@@ -464,6 +464,18 @@ anchors:
 `A01`–`A06` are the anchors required by the brief. `A07`–`A09` are needed by §2.3, §3.4 and the
 fog cap, and are locked at the same time.
 
+**Phase 1 Lead compositing rulings (v1.5, resolving Fable audit F-2, F-4, F-5):**
+- **Concentricity split (F-2):** The blast lid (`P03`–`P05`) and collar (`P02`) align to
+  `A01_silo_center` / `A03_collar_rim` (`x = 0.4500/0.4484`) and `A02_lid_hinge_axis`. The Topol-M
+  hull (`P06`), sabot spawn ring (`A06_sabot_spawn_ring`) and ignition origin (`A07_ignition_origin`)
+  align to the measured launch axis `x = 0.4555` (21 px right of `A01` at 4K, matching recessed
+  canister parallax in `S01 f0225–f0235`).
+- **Right mast (`A04`, F-4):** Left mast `[0.0063, 0.6583]` is measured in `S01`; right mast
+  `[0.9828, 0.6833]` is an authored symmetric edge placement for the 4K composition (`S01`'s right
+  mast lies just outside frame).
+- **Camera tolerance (F-5):** Phase 5–7 shaders treat `vfov_deg` as `52.9° ± 5°` and `horizon_y`
+  as `0.5625 ± 0.01` (no lens distortion modelled).
+
 ### 5.4 Hard Ban List (zero shortcuts)
 1. **Never draw 3D architecture, concrete pads, trees, or missile hulls procedurally in raw
    GLSL.** Procedural code is allowed only for noise sampling, flow advection, and the analytic
@@ -658,3 +670,4 @@ The project is done when **all** of the following hold:
 | 1.2 | 2026-12-15 | Propose a screen-space preview so artists can review composition, timing and colour before the evidence lock. Preserve the separate measured gate. |
 | 1.3 | 2026-12-16 | Lead approved the v1.1 C16 close and C17 idle boundary. Use S03 frame 614 (00:24.560) for R02 and R03 in place of frame 600 (00:24.000). The developed mid-plume and inner fold are visible at 614. The measured Phase 1 lock remains open. |
 | 1.4 | 2026-12-16 | Phase 1 reference lock completed by Lead (transferring kinematics/camera/lock and `scripts/*phase01*.py` alignment from Astra 6.3). Locked `anchors`, `cues` (`C00`–`C17`, chained across S01 & S06, cross-checked against S03/S05 within ±1 ref frame) and `samples` (`R01`–`R09` including `lid` and `sabot`) at `version: 1`, `locked: true`. Locked S01 camera solve (`px_per_m: 162.9`, `horizon_y: 0.5625`, `vfov_deg: 52.9`, `height_m: 3.37`), measured lid stop angle `142.3°` (peak `143.5°`), ejection velocity `14.06 m/s`, and observed sabot count `5`. Aligned `QA_GATES.md` `C16`→`C17`. Submitted to Fable for independent Phase 1 audit. |
+| 1.5 | 2026-12-16 | Phase 1 signed off (Owner `480dc24`, Auditor Fable `fa84642`, Lead merge to `main`). Lead rulings on Fable audit findings: (F-1) accept `C10` distant-view photometric plateau in `S06` (`+26/+27` vs `+23/+24/+25` in `S01`/`S03`/`S05`) while mechanical onsets `C06`–`C09` agree within ±1 ref frame across all four views; (F-2) lock compositing split between collar/lid (`A01`/`A03`, `x=0.4500/0.4484`) and launch axis (`A06`/`A07`, `x=0.4555`); (F-3) note `C14` smoke-to-zero decay endpoint at `S06 f1562` is authored; (F-4/F-5/F-6) record `A04` right mast as authored, `vfov_deg ±5°` / `horizon_y ±0.01` tolerances, `S06` `C07`/`C08` = `1334`/`1338`, and align `QA_GATES.md` lock wording. Unblocks Phases 2 and 3 in parallel. |

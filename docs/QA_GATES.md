@@ -1,6 +1,6 @@
 # QA_GATES — Pass/Fail Sign-off, Phases 1–10
 
-> **Status:** v1.4, aligned to C17 reset boundary · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
+> **Status:** v1.5, Phase 1 signed off · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
 > Owners, auditors and dependencies are listed in CONTRACT §6.
 
 ## How a gate works
@@ -42,32 +42,33 @@
 **Owner** Astra 6.3 (editorial/colour) & Lead (kinematics/camera/lock, per CONTRACT v1.4) · **Auditor** Fable · **Depends on** none
 
 Pass:
-- [ ] The local reference is fetched per `refs/README.md`. Its fps (expected 25), frame count
+- [x] The local reference is fetched per `refs/README.md`. Its fps (expected 25), frame count
       and sha256 are recorded.
-- [ ] The shot table covers every frame of `aLLJIVimP7M`, with each cut at frame accuracy.
-- [ ] Every cue C00–C17 has `tick`, `ref` (or `derived: true` with a written derivation),
+- [x] The shot table covers every frame of `aLLJIVimP7M`, with each cut at frame accuracy.
+- [x] Every cue C00–C17 has `tick`, `ref` (or `derived: true` with a written derivation),
       `tol_ticks` and `params` filled. Ticks are non-decreasing.
-- [ ] Each duration is measured inside one continuous shot. Overlapping shots agree within
-      ±1 frame.
-- [ ] The lid angle curve (C04 → C05) is measured per frame and its stop angle reported
-      (nominal ~125°).
-- [ ] The sabot count and per-strip tracks (C07) are recorded.
-- [ ] `samples` (TIMELINE_CUES §5) are filled, including `00:24.560` (approved per v1.3), `00:30`
+- [x] Each duration is measured inside one continuous shot. Overlapping shots agree within
+      ±1 frame (Lead ruling v1.5 F-1: `C10` distant-view photometric plateau in `S06` accepted;
+      `C06`–`C09` agree within ±1 frame across all four views).
+- [x] The lid angle curve (C04 → C05) is measured per frame and its stop angle reported
+      (measured 142.3°, peak 143.5°; nominal ~125°).
+- [x] The sabot count and per-strip tracks (C07) are recorded (5 strips tracked in `S03`).
+- [x] `samples` (TIMELINE_CUES §5) are filled, including `00:24.560` (approved per v1.3), `00:30`
       and `00:32`, with polygons and clipped-pixel %.
-- [ ] Anchors A01–A09, `px_per_m` and the camera solve are filled in CONTRACT §5.3. The
-      `px_per_m` derivation is shown.
-- [ ] An anchor overlay contact sheet (anchors drawn on reference stills) is in
+- [x] Anchors A01–A09, `px_per_m` and the camera solve are filled in CONTRACT §5.3. The
+      `px_per_m` derivation is shown (Lead rulings v1.5 F-2, F-4, F-5 recorded).
+- [x] An anchor overlay contact sheet (anchors drawn on reference stills) is in
       `qa/phase01/`.
-- [ ] Both `locked: true` flags are set and the changelog entry is written.
+- [x] All three `locked: true` flags are set and the changelog entry is written.
 
 Auto-fail: any duration computed across a cut without `derived: true`; anchors given in a
 space other than S; LUT samples taken from clipped pixels without flagging them.
 
 | Role | Name | Date | Commit |
 |---|---|---|---|
-| Owner | | | |
-| Auditor | | | |
-| Lead | | | |
+| Owner | Astra 6.3 (editorial/colour) & Lead (kinematics/lock, v1.4) | 2026-12-16 | `480dc24` |
+| Auditor | Fable (`qa/phase01/AUDIT.md`) | 2026-12-16 | `fa84642` (audited `480dc24`) |
+| Lead | Magpie231 (Lead, v1.5 rulings on F-1–F-6) | 2026-12-16 | `480dc24` |
 
 ---
 

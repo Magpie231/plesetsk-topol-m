@@ -5,8 +5,9 @@ A 1:1 photorealistic KDE Plasma 6 desktop widget of an **RT-2PM2 Topol-M** silo 
 4K / 120 Hz HDR, and breaks out over the desktop through a click-through Wayland layer-shell
 overlay.
 
-> **Status: Phase 0, bootstrap.** This commit holds only the architecture, the standards and the
-> QA scaffolding. There is no application code, no shaders and no assets yet.
+> **Status: Phase 1 signed off (Contract v1.5); Phases 2 & 3 unblocked.** Reference dissection,
+> locked `CUES(t)` (`C00`–`C17`), S01 anchors/camera solve (`px_per_m = 162.9`), and sample
+> register (`R01`–`R09`) are audited by Fable (`qa/phase01/AUDIT.md`) and merged to `main`.
 > The Production Bible is **[`docs/CONTRACT.md`](docs/CONTRACT.md)**. Where it and anything else
 > disagree, the contract wins.
 
@@ -76,7 +77,7 @@ and the lead merges.
 
 | # | Phase | Owner | Gate |
 |---|---|---|---|
-| 1 | Frame-by-frame dissection of `aLLJIVimP7M`; lock `CUES(t)`, anchors, camera solve | Astra 6.3 | ☐ |
+| 1 | Frame-by-frame dissection of `aLLJIVimP7M`; lock `CUES(t)`, anchors, camera solve | Astra 6.3 / Lead | ☑ |
 | 2 | Mastered foley stems + Neon smoke/sabot motion studies | Lead / Gemini (Neon) | ☐ |
 | 3 | Banana `#000000` matte plates + peak-ignition Master Key Art | Gemini (Banana) | ☐ |
 | 4 | 4K processing, PBR stack, curl + 6-way maps, HDR thermal LUT, `ПУСК` typography, 4-background verify | Astra 6.3 | ☐ |
