@@ -28,8 +28,8 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-007](#wo-007) | Fable | 5 (Prep) | **DONE** | `phase05/wayland-scaffold` | Phase 1 | Qt6/LayerShellQt/HDR scaffold, `CUES(t)` parser, `tools/snap-stage.sh`, KWin capture spike merged to `main` (`575bff7`; D-1–D-4 codified in v1.7) |
 | [WO-008](#wo-008) | **Astra 6.3** | 2 (Audit) | **DONE** | `phase02/audit` | WO-003, WO-004 | Independent Phase 2 audit (`qa/phase02/AUDIT.md`, `7695a56`) — PASS, merged & signed off |
 | [WO-009](#wo-009) | **Fable** | 3 (Audit) | **DONE** | `phase03/audit` | WO-005 | Independent Phase 3 Cycle-1 audit (`qa/phase03/AUDIT.md`, `bf67de6`) — measurable PASS + findings `F-1`–`F-9` |
-| [WO-009B](#wo-009b) | **Fable** | 3 (Delta Audit, **P2**) | **OPEN** | `phase03/audit` | WO-005B | Delta re-audit of `phase03/raw-plates` (`71eadfa`) confirming `F-1`–`F-9` remediation (after `WO-010`) |
-| [WO-010](#wo-010) | **Fable** | 9 (Prep, **P1**) | **OPEN** | `phase09/audio-and-capture` | Phase 2 | PipeWire audio engine (`a01`–`a06`, `L_audio` compensation, micro-impulse), `D-4` pre-cue defaults, `tools/qa-capture.sh` hardening |
+| [WO-009B](#wo-009b) | **Fable** | 3 (Delta Audit, **P1**) | **OPEN** | `phase03/audit` | WO-005B | Delta re-audit of `phase03/raw-plates` (`71eadfa`) confirming `F-1`–`F-9` remediation |
+| [WO-010](#wo-010) | **Fable** | 9 (Prep) | **DONE** | `phase09/audio-and-capture` | Phase 2 | PipeWire audio engine (`a01`–`a06`, `L_audio` sync, micro-impulse), `D-4` defaults, `tools/qa-capture.sh` merged to `main` (`5270e87`; `D-1`–`D-6` queued for v1.9) |
 | [WO-011](#wo-011) | **Astra 6.3** | 4 (Prep, **P1**) | **OPEN** | `phase04/processor-and-sixway` | WO-005B | Build & dry-run `scripts/process_plates.py` (PBR AOVs, alpha dilation, vector `ПУСК`) & `scripts/bake_sixway.py` (no `assets/processed/` commit until Phase 3 sign-off) |
 
 ---
@@ -308,9 +308,9 @@ Your Cycle-1 plates passed every measurable gate and re-rendered byte-identicall
 ---
 
 ## WO-010
-- **Assignee:** **Fable** (**Priority 1** parallel track while Astra executes `WO-005B`)
+- **Assignee:** **Fable**
 - **Phase:** Phase 9A Prep — PipeWire Audio Engine, `D-4` Cue Defaults & `tools/qa-capture.sh` Hardening
-- **Status:** `OPEN`
+- **Status:** `DONE` (`5270e87` merged to `main` @ `1543420` — 34/34 Ninja build, 3/3 `ctest`, 12/12 `check-cues.py`, 23/23 `check-audio.py`, 5/5 `qa-capture.sh` 10 s 4K/48 kHz stereo decodable captures; findings `D-1`–`D-6` in `qa/phase09/PREP_AUDIO_CAPTURE.md` queued for Contract v1.9)
 - **Base / Branch:** `main` (`b23c3a0`+) → `phase09/audio-and-capture`
 - **Allowed Paths:** `src/`, `tools/`, `qa/phase09/PREP_AUDIO_CAPTURE.md` (do **NOT** touch `docs/`, `scripts/`, or `assets/`; prep notes only, no Phase 9 sign-off requested yet)
 - **Governing Specs:** `CONTRACT.md` §3.6, §5.2, §5.4 (Ban #6, #7), §6 (v1.7 D-1), §8; `TIMELINE_CUES.md` §4 (v1.7 D-4); `assets/audio/MANIFEST.json` (signed off in Phase 2)
@@ -339,7 +339,7 @@ Phase 2 mastered 48 kHz 24-bit stereo WAV stems (`assets/audio/a01`–`a06` + `M
 ---
 
 ## WO-009B
-- **Assignee:** **Fable** (Independent Auditor, **Priority 2** — immediately after finishing `WO-010`)
+- **Assignee:** **Fable** (Independent Auditor, **Priority 1**)
 - **Phase:** Phase 3 — Delta Re-Audit (`qa/phase03/AUDIT.md`)
 - **Status:** `OPEN`
 - **Base / Branch:** `phase03/audit` (`bf67de6`) — append delta section to `qa/phase03/AUDIT.md`
@@ -355,7 +355,7 @@ Phase 2 mastered 48 kHz 24-bit stereo WAV stems (`assets/audio/a01`–`a06` + `M
 ---
 
 ## WO-011
-- **Assignee:** **Astra 6.3** (**Priority 1** parallel prep while Fable finishes `WO-010` + `WO-009B`)
+- **Assignee:** **Astra 6.3** (**Priority 1** parallel prep while Fable executes `WO-009B`)
 - **Phase:** Phase 4B Prep — Plate Processor, Cycles PBR AOV Exporter, 6-Way Smoke Flipbooks & Vector Typography
 - **Status:** `OPEN`
 - **Base / Branch:** `phase03/raw-plates` (`71eadfa`, rebased/merged cleanly with `main` scripts) → `phase04/processor-and-sixway`
