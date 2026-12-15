@@ -28,6 +28,7 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-007](#wo-007) | Fable | 5 (Prep) | **DONE** | `phase05/wayland-scaffold` | Phase 1 | Qt6/LayerShellQt/HDR scaffold, `CUES(t)` parser, `tools/snap-stage.sh`, KWin capture spike merged to `main` (`575bff7`; D-1–D-4 codified in v1.7) |
 | [WO-008](#wo-008) | **Astra 6.3** | 2 (Audit) | **DONE** | `phase02/audit` | WO-003, WO-004 | Independent Phase 2 audit (`qa/phase02/AUDIT.md`, `7695a56`) — PASS, merged & signed off |
 | [WO-009](#wo-009) | **Fable** | 3 (Audit) | **DONE** | `phase03/audit` | WO-005 | Independent Phase 3 Cycle-1 audit (`qa/phase03/AUDIT.md`, `bf67de6`) — measurable PASS + findings `F-1`–`F-9` |
+| [WO-010](#wo-010) | **Fable** | 9 (Prep, **P1**) | **OPEN** | `phase09/audio-and-capture` | Phase 2 | PipeWire audio engine (`a01`–`a06`, `L_audio` compensation, micro-impulse), `D-4` pre-cue defaults, `tools/qa-capture.sh` hardening |
 
 ---
 
@@ -301,3 +302,34 @@ Your Cycle-1 plates passed every measurable gate and re-rendered byte-identicall
 ### Verification & Handoff
 - Re-run `scripts/verify_assets.py --audit-phase3` (**0 failures**, 25 plates + 8 companion pairs), `scripts/phase03_proof.py`, `scripts/phase01_look.py --frame 0 --capture <idle.png> --transfer srgb` (`L01`–`L05` ΔE00 ≤ 6), `scripts/test_phase04_bakers.py -v`, and confirm byte-identical P-plate rerenders.
 - Append a `WO-005B` remediation summary to `qa/phase03/REPORT.md`, commit, and push `phase03/raw-plates` to `origin`.
+
+---
+
+## WO-010
+- **Assignee:** **Fable** (**Priority 1** parallel track while Astra executes `WO-005B`)
+- **Phase:** Phase 9A Prep — PipeWire Audio Engine, `D-4` Cue Defaults & `tools/qa-capture.sh` Hardening
+- **Status:** `OPEN`
+- **Base / Branch:** `main` (`b23c3a0`+) → `phase09/audio-and-capture`
+- **Allowed Paths:** `src/`, `tools/`, `qa/phase09/PREP_AUDIO_CAPTURE.md` (do **NOT** touch `docs/`, `scripts/`, or `assets/`; prep notes only, no Phase 9 sign-off requested yet)
+- **Governing Specs:** `CONTRACT.md` §3.6, §5.2, §5.4 (Ban #6, #7), §6 (v1.7 D-1), §8; `TIMELINE_CUES.md` §4 (v1.7 D-4); `assets/audio/MANIFEST.json` (signed off in Phase 2)
+
+### Objective
+Phase 2 mastered 48 kHz 24-bit stereo WAV stems (`assets/audio/a01`–`a06` + `MANIFEST.json`) are signed off and merged on `main`. While Astra executes `WO-005B`, implement and verify three zero-plate-dependency runtime/tooling components:
+
+1. **Contract v1.7 `D-4` Pre-Cue Envelope Defaults (`src/app/cues.cpp`, `tools/check-cues.py`):**
+   - Implement the ratified `D-4` pre-cue defaults (`C01.opacity = 1.0` prior to `C01`, `C08.occlusion = 1.0` during `C06`→`C08`) so `test_cues` and `tools/check-cues.py` cover all 12 envelopes cleanly.
+2. **PipeWire Audio Engine & Deterministic Micro-Impulse (`src/`):**
+   - Load `assets/audio/a01`–`a06` (24-bit 48 kHz stereo WAVs) and parse `assets/audio/MANIFEST.json` (`transient_sample` for `a01`, `a02`, `a04`, `a05`) with zero video-decoder linkage (Ban #6).
+   - Stream audio via native PipeWire (`libpipewire` / `pw_stream`) at 48 kHz without altering host `clock.min-quantum`.
+   - Query live sink latency `L_audio` at launch, log it, and schedule visual `t = 0 = click₂ + max(0, L_audio − L_video)` so transient onsets land on `C00`, `C02`, `C06`, `C09`, `C10`, and `C16` (plus Click 1 `a01_guard_clack` and `C16` `-2 dB` gated smooth fade).
+   - **Resilience:** if no PipeWire sink exists or the sink drops/suspends mid-sequence, the visual monotonic clock MUST continue uninterrupted and silently (zero crash, zero stall).
+   - **Deterministic 150 ms micro-impulse:** precompute offline/at-startup from `a04_mortar_thump` and `a06_sub_bass` envelopes, content-only displacement capped strictly `≤ 4 px` at 4K (unit-tested for determinism and cap).
+3. **Phase 10 KWin Capture Tool (`tools/qa-capture.sh`, Contract v1.7 `D-1`):**
+   - Harden the Portal ScreenCast → PipeWire → GStreamer (`pipewiresrc`) pipeline from `tools/capture-spike.py` into `tools/qa-capture.sh`:
+     - Fix the broken VA-API H.265 reference-frame issue (e.g. clean `vah265enc` IDR/GOP settings or fast-disk lossless/raw capture + offline encode) so 100% of captured frames decode cleanly with zero missing-reference errors.
+     - Capture PipeWire sink monitor audio with explicit `audio/x-raw,rate=48000,channels=2` caps (no 44.1 kHz mono fallback).
+     - Verify container reports `3840×2160`, 48 kHz stereo audio, and log frame-interval stats + SHA-256.
+
+### Verification & Handoff
+- Clean Ninja build (0 warnings/errors), `ctest` passing (`test_cues` + new audio/micro-impulse unit tests), `tools/check-cues.py` passing, PipeWire sink-drop resilience test, `tools/qa-capture.sh` 10 s decodable capture check, and G.9 Ban List grep clean (`0` hits).
+- Record test results in `qa/phase09/PREP_AUDIO_CAPTURE.md`, commit, and push `phase09/audio-and-capture` to `origin`.
