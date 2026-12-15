@@ -62,15 +62,15 @@ plate_names = [
     "P11_switch_thrown",
     "K00_master_key_art",
 ]
-PAIRS = {name for name in plate_names if name.startswith(("P07", "P09", "P10"))}
+PAIRS = {name for name in plate_names if name.startswith(("P06", "P07", "P09", "P10"))}
 prompts = {
-    "P00": "Low, even stratus. Pearl-grey ceiling, cool mauve horizon, no direct sun.",
-    "P01": "Autumn treeline and weathered concrete, olive circular cover, black sky.",
-    "P02": "Identical autumn set and apron with a dark empty recess, black sky.",
+    "P00": "Low stratus with a pearl-grey ceiling, a pale mauve horizon and no direct sun.",
+    "P01": "Birch and spruce woodland, irregular damp concrete pours, weathered olive disc, black sky.",
+    "P02": "Matching poured apron and autumn woodland, recessed olive panels and stepped trim, black sky.",
     "P03": "Isolate the olive painted disc from the closed set, with worn radial seams.",
     "P04": "Isolate the tilted set piece with its ribbed underside in view.",
-    "P05": "Isolate the same set piece seen on edge.",
-    "P06": "Blank, tapered charcoal composite silhouette, full length, no markings.",
+    "P05": "Thin edge-on inventory view with a vertical weathered rim and worn trim.",
+    "P06": "Full-length blank charcoal silhouette on a native-scale portrait canvas.",
     "P07": "Single curled dark composite ribbon with a worn rim and small raised pads.",
     "P08": "Unmarked brushed metal console with a recessed nameplate and toggle.",
     "P09": "Translucent ruby acrylic cover over a blank console silhouette, lowered.",
@@ -201,6 +201,10 @@ def mesh(name, verts, faces, mat=None, parent=None):
     return obj
 
 
+def canvas(key):
+    return (H, W) if key == "P06" else (W, H)
+
+
 def reset(key):
     global scene, cam, rng, lit
     bpy.ops.object.select_all(action="SELECT")
@@ -226,7 +230,7 @@ def reset(key):
     s.volume_max_steps = 70
     s.pixel_filter_type = "BOX"
     r = scene.render
-    r.resolution_x, r.resolution_y = W, H
+    r.resolution_x, r.resolution_y = canvas(key)
     r.resolution_percentage = 25 if args.preview else 100
     r.dither_intensity = 0
     r.image_settings.file_format = "PNG"
@@ -275,9 +279,10 @@ def sky():
     col = ramp(
         f,
         [
-            (0, (115, 113, 118)),
-            (0.38, (140, 138, 145)),
-            (0.54, (167, 166, 174)),
+            (0, (174, 172, 179)),
+            (0.37, (175, 173, 180)),
+            (0.48, (177, 175, 182)),
+            (0.57, (173, 171, 178)),
             (0.69, (181, 180, 187)),
             (0.87, (195, 193, 201)),
             (1, (199, 198, 205)),
@@ -365,6 +370,26 @@ def tone(name, base, spread=0.18, grain=32, brush=None, alpha=1, wear=False):
         speckle = add(mul(0.6, noise(xyz, 13, 5, 0.68)), mul(0.4, noise(xyz, 141, 2)))
         col = blend(ramp(speckle, [(0.62, 0), (0.70, 1)]), col, srgb((99, 65, 43)))
         col = blend(ramp(detail, [(0.74, 0), (0.83, 0.7)]), col, srgb((157, 142, 121)))
+        if name in {
+            "Olive enamel",
+            "Faded enamel",
+            "Weathered green",
+            "Deep moss",
+            "Satin nickel",
+            "Worn edge",
+        }:
+            # Runs in old paint and fine abrasion across the grain.
+            streak = noise(vector("MULTIPLY", xyz, (1.5, 1, 0.11)), 38, 5, 0.64, 0.19)
+            wear_field = add(mul(0.62, broad), mul(0.38, streak))
+            col = blend(
+                ramp(wear_field, [(0.46, 0), (0.65, 0.33), (0.73, 0.55)]), col, srgb((125, 115, 86))
+            )
+            flakes = add(mul(0.59, wear_field), mul(0.41, noise(xyz, 66, 3, 0.73)))
+            col = blend(ramp(flakes, [(0.625, 0), (0.643, 0.79)]), col, srgb((76, 49, 37)))
+            scratch = noise(vector("MULTIPLY", xyz, (0.036, 1, 0.18)), 215, 2, 0.58)
+            col = blend(
+                ramp(scratch, [(0.61, 0), (0.72, 0.18), (0.82, 0.46)]), col, srgb((173, 164, 142))
+            )
     surface(col, 0.45 if brush else 0.7, alpha, metal=0.5 if brush else 0)
     return m
 
@@ -394,7 +419,9 @@ def switch_art(key):
         for x in (-1.66, 1.66):
             for y in (-2.56, 2.56):
                 disc((x, y, 0.21), 0.171, 0.024, dark, p)
-                disc((x, y, 0.23), 0.147, 0.04, steel, p)
+                band((x, y, 0.208), 0.189, 0.016, 0.009, _rust, p)
+                band((x, y, 0.214), 0.164, 0.009, 0.009, edge, p)
+                bevel(disc((x, y, 0.23), 0.147, 0.04, steel, p), 0.011, pewter)
                 disc((x, y, 0.254), 0.127, 0.014, edge, p)
                 box(
                     (x, y, 0.265),
@@ -495,12 +522,19 @@ def ribbons(index, parent=None):
 def silhouette():
     # An unmarked display miniature, scaled as a single inventory portrait.
     scale = lock["scale"]
+    # Keep the same art mesh. This inventory crop has a constant pixel scale
+    # along the entire silhouette and uses the long side of the canvas.
     h = 5.66
+    cam.data.type = "ORTHO"
+    cam.data.shift_x = 0.5 / W  # Odd pixel width on an even-sized portrait.
+    cam.data.ortho_scale = W * h / (scale["px_per_m"] * scale["hull_length_m"])
+    cam.rotation_euler = (pi / 2, 0, 0)
+    cam.location = (0, 0, 0)
     r = 0.5 * h * scale["hull_diameter_m"] / scale["hull_length_m"]
     slate = tone("Slate", (39, 39, 36), 0.33, 104)
     ink = tone("Rubber", (24, 25, 24), 0.35, 47)
     carbon = tone("Composite", (32, 33, 31), 0.28, 123, (1, 1, 3))
-    p = group("Portrait", at((0.5, 0.48), 6.55))
+    p = group("Portrait", (0, 6.55, 0))
     profile = [
         (r * k, (z - 0.5) * h)
         for k, z in [
@@ -519,8 +553,8 @@ def silhouette():
     ]
     lathe((0, 0, 0), profile, carbon, p, 128)
     for z in (0.02, 0.22, 0.44, 0.66):
-        disc((0, 0, h * (z - 0.5)), r * 1.014, 0.03, ink, p)
-        disc((0, 0, h * (z - 0.5) + 0.019), r * 1.012, 0.006, slate, p)
+        disc((0, 0, h * (z - 0.5)), r * 1.001, 0.03, ink, p)
+        disc((0, 0, h * (z - 0.5) + 0.019), r * 1.001, 0.006, slate, p)
 
 
 def set_paints():
@@ -553,19 +587,44 @@ def hero_disc(key):
     if key in ("P01", "P02", "K00"):
         clay = tone("Seal", (47, 46, 39), 0.42, 52)
         void = tone("Recess", (19, 22, 17), 0.53, 51)
-        disc((0, 0, -0.168), 1.085, 0.055, clay, p, 192)
+        band((0, 0, -0.18), 1.085, 0.148, 0.045, clay, p, 192)
         for r, w, z, h, m in [
             (1.06, 0.09, -0.145, 0.04, ferrule),
             (1.028, 0.04, -0.13, 0.066, patina),
             (1.005, 0.048, -0.12, 0.12, pale),
-            (0.957, 0.055, -0.112, 0.1, moss),
-            (0.927, 0.04, -0.09, 0.076, olive),
-            (0.887, 0.14, -0.112, 0.04, patina),
-            (0.80, 0.038, -0.14, 0.08, ink),
-            (0.73, 0.024, -0.138, 0.033, olive),
+            (0.957, 0.039, -0.21, 0.196, moss),
+            (0.938, 0.025, -0.064, 0.042, olive),
+            (0.916, 0.051, -0.245, 0.047, patina),
+            (0.894, 0.03, -0.203, 0.026, pale),
         ]:
             band((0, 0, z), r, w, h, m, p, 200)
-        disc((0, 0, -0.135), 0.72, 0.015, void, p, 200)
+        # Stage scenery: irregular enamel panels and trim in a shallow recess.
+        # The through-cut floor exposes a sculpted backdrop behind the lip.
+        lining = tone("Streaked lining", (55, 63, 49), 0.44, 7, (3, 3, 0.2), wear=True)
+        band((0, 0, -1.57), 0.889, 0.026, 1.36, lining, p, 240)
+        for z, r, h, w, paint in [
+            (-0.32, 0.879, 0.038, 0.041, moss),
+            (-0.395, 0.87, 0.022, 0.021, olive),
+            (-0.95, 0.874, 0.11, 0.066, patina),
+            (-0.883, 0.827, 0.033, 0.024, pale),
+            (-1.05, 0.807, 0.16, 0.138, moss),
+            (-0.924, 0.756, 0.051, 0.063, olive),
+            (-0.94, 0.707, 0.08, 0.03, ferrule),
+            (-1.61, 0.69, 0.68, 0.037, ink),
+            (-1.47, 0.675, 0.084, 0.076, patina),
+            (-1.46, 0.61, 0.016, 0.03, olive),
+        ]:
+            band((0, 0, z), r, w, h, paint, p, 240)
+        disc((0, 0, -1.57), 0.69, 0.04, void, p, 200)
+        for i in range(24):
+            t = 2 * pi * i / 24
+            frame = group("Scenic relief", (0.849 * cos(t), 0.849 * sin(t), -0.604), (0, 0, t), p)
+            box((0, 0, 0), (0.025, 0.012, 0.484), moss, frame, 0.003, olive)
+            if i % 3 == 0:
+                box((-0.028, 0, 0.064), (0.076, 0.128, 0.294), moss, frame, 0.01, patina)
+                box((-0.065, 0, 0.07), (0.04, 0.088, 0.179), ink, frame, 0.009, olive)
+                box((-0.077, 0, -0.067), (0.067, 0.134, 0.049), olive, frame, 0.005, pale)
+            disc((-0.11, 0, -0.25), 0.011, 0.04, patina, frame, 8)
         for i in range(52):
             t = i * 2 * pi / 52
             disc((1.04 * cos(t), 1.04 * sin(t), -0.088), 0.011, 0.014, ink, p, 6)
@@ -580,6 +639,12 @@ def hero_disc(key):
             q = group("Low green dome", at(xy, height=0.23))
             disc((0, 0, 0.04), 0.32, 0.27, moss, q)
             disc((0, 0, 0.16), 0.358, 0.067, ink, q)
+            band((0, 0, 0.111), 0.342, 0.014, 0.017, ferrule, q)
+            for n in range(12):
+                t = 2 * pi * n / 12
+                disc((0.32 * cos(t), 0.32 * sin(t), 0.211), 0.024, 0.052, moss, q, 6)
+            disc((0, 0, 0.495), 0.108, 0.027, olive, q)
+            band((0, 0, 0.50), 0.12, 0.013, 0.016, patina, q)
             lathe(
                 (0, 0, 0),
                 [(0.35 * cos(k * pi / 26), 0.19 + 0.32 * sin(k * pi / 26)) for k in range(14)],
@@ -621,7 +686,10 @@ def hero_disc(key):
     turn = Matrix.Rotation(-angle, 3, "Y")
     center.y -= 0.72
     origin = pivot + turn @ (center - pivot)
-    q = group("Olive cover", origin, (0, -angle, -0.023))
+    # A vertical disc viewed off centre is still oblique. Align the
+    # vertical edge plane with the ray from the camera to its centre.
+    yaw = math.atan2(-origin.x, origin.y) if key == "P05" else -0.023
+    q = group("Olive cover", origin, (0, -angle, yaw))
     q.scale = (r * 0.955, p.scale.y * 0.929, 0.75)
     disc((0, 0, 0.10), 0.982, 0.195, moss, q, 256)
     band((0, 0, 0.036), 0.99, 0.024, 0.14, patina, q, 240)
@@ -640,12 +708,44 @@ def hero_disc(key):
             disc((0.969 * cos(a), 0.969 * sin(a), 0.225), 0.007, 0.018, ferric, q, 6)
     for radius in (0.2, 0.51, 0.91):
         band((0, 0, -0.12), radius, 0.034, 0.141, olive, q)
+    for radius in (0.29, 0.70, 0.936):
+        band((0, 0, 0.227), radius, 0.0029, 0.005, patina, q, 256)
+    for n in range(96):
+        t = n * pi / 48
+        radius = 0.952
+        bead = pale if n % 3 else ferrule
+        box(
+            (radius * cos(t), radius * sin(t), 0.239),
+            (0.004, 0.041, 0.005),
+            bead,
+            q,
+            0.001,
+            patina,
+            (0, 0, t),
+        )
     disc((0, 0, 0.229), 0.087, 0.023, patina, q)
     disc((0, 0, 0.245), 0.056, 0.013, olive, q)
     box((-0.894, 0, 0.158), (0.286, 0.755, 0.207), patina, q, 0.027, pale)
     for y in (-0.24, 0, 0.24):
         disc((-0.91, y, 0.32), 0.049, 0.12, moss, q, 10)
         disc((-0.91, y, 0.401), 0.037, 0.05, olive, q, 6)
+    # Narrow relief at the outer edge, with small alternating worn tabs.
+    band((0, 0, 0.006), 0.995, 0.022, 0.030, ink, q, 256)
+    band((0, 0, 0.140), 0.995, 0.014, 0.023, pale, q, 256)
+    for i in range(36):
+        t = 2 * pi * i / 36
+        box(
+            (0.988 * cos(t), 0.988 * sin(t), 0.081),
+            (0.01, 0.04, 0.07),
+            olive,
+            q,
+            0.004,
+            patina,
+            (0, 0, t),
+        )
+    for j in (-1, 0, 1):
+        disc((-0.98, 0.23 * j, 0.13), 0.054, 0.192, moss, q, 40, (pi / 2, 0, 0))
+        disc((-0.98, 0.23 * j + 0.075, 0.13), 0.056, 0.017, ferrule, q, 40, (pi / 2, 0, 0))
     if key in ("P04", "P05"):
         centre_inventory()
 
@@ -687,16 +787,41 @@ def apron():
     )
     # Irregular dark inclusions, leaching and grit in the aggregate.
     col = blend(ramp(grain, [(0.683, 0), (0.766, 0.59)]), col, srgb((54, 48, 42)))
-    joint = []
-    for s, o, spacing in [(x, 1.18, 5.84), (y, 0.84, 5.35)]:
-        phase = add(add(s, o), mul(0.038, add(noise(v, 8, 3), -0.5)))
-        joint.append(op("ABSOLUTE", op("SINE", mul(phase, pi / spacing))))
-    j = op("MINIMUM", *joint)
+    # Each pour has its own broken seam. The transverse seams are
+    # staggered at the sides, while long receding ones share a vanishing point.
+    wobble = add(mul(0.044, add(noise(v, 8, 3), -0.5)), mul(0.107, add(noise(v, 1.7, 4), -0.5)))
+    lines = []
+
+    def gap(axis, offset):
+        return op("ABSOLUTE", add(add(axis, offset), wobble))
+
+    for offset in (-10.7, -3.83, 1.25, 9.93):
+        lines.append(gap(x, offset))
+    for position, skew in ((10.7, 0.052), (18.91, -0.074), (24.16, -0.101)):
+        shift = op("GREATER_THAN", x, 3.83)
+        lines.append(gap(y, add(-position, add(mul(skew, x), mul(1.07, shift)))))
+    j = lines[0]
+    for line in lines[1:]:
+        j = op("MINIMUM", j, line)
     col = blend(
-        ramp(j, [(0, 0.74), (0.007, 0.64), (0.013, 0.23), (0.043, 0.12), (0.094, 0)]),
+        ramp(j, [(0, 0.78), (0.009, 0.59), (0.015, 0.25), (0.05, 0.13), (0.134, 0)]),
         col,
-        srgb((62, 56, 46)),
+        srgb((56, 50, 46)),
     )
+    # Fine discontinuous fissures follow distorted mineral boundaries.
+    cells = node("TexVoronoi", feature="DISTANCE_TO_EDGE")
+    warp = node("TexNoise")
+    put(warp, 0, v)
+    put(warp, "Scale", 3.7)
+    put(warp, "Detail", 6)
+    put(cells, "Vector", vector("ADD", v, vector("MULTIPLY", warp.outputs[1], (0.35, 0.29, 0))))
+    put(cells, "Scale", 0.48)
+    fissure = ramp(cells.outputs["Distance"], [(0, 0.82), (0.002, 0.52), (0.004, 0)])
+    broken = ramp(noise(v, 0.94, 4, 0.64), [(0.47, 0), (0.541, 0.72), (0.65, 1)])
+    col = blend(mul(fissure, broken), col, srgb((40, 34, 29)))
+    col = blend(ramp(grit, [(0.176, 0.64), (0.32, 0)]), col, srgb((153, 150, 143)))
+    staining = add(mul(0.68, noise(v, 0.29, 6, 0.57, 0.53)), mul(0.32, scuff))
+    col = blend(ramp(staining, [(0.26, 0.49), (0.432, 0.14), (0.495, 0)]), col, srgb((76, 67, 55)))
     pie = vector("ADD", v, (1.22, -13.67, 0))
     radius = op(
         "SQRT",
@@ -711,9 +836,10 @@ def apron():
     )
     col = blend(rust, col, srgb((80, 55, 39)))
     puddles = add(
-        mul(0.76, noise(vector("MULTIPLY", v, (0.8, 1.65, 1)), 0.42, 7, 0.59, 0.35)), mul(0.24, scuff)
+        mul(0.69, noise(vector("MULTIPLY", v, (0.82, 1.12, 1)), 0.40, 7, 0.61, 0.52)),
+        mul(0.31, staining),
     )
-    wet = ramp(puddles, [(0.526, 0), (0.551, 0.13), (0.562, 0.53), (0.572, 1)])
+    wet = ramp(puddles, [(0.504, 0), (0.533, 0.11), (0.559, 0.41), (0.569, 0.55), (0.577, 1)])
     col = blend(mul(wet, 0.67), col, srgb((72, 65, 57)))
     rough = add(0.74, mul(-0.68, wet))
     bump = node("Bump")
@@ -725,9 +851,26 @@ def apron():
         at(t)
         for t in [(-0.4, 1.24), (1.4, 1.24), (1.26, 0.83), (0.53, 0.663), (0.109, 0.668), (-0.4, 1.20)]
     ]
-    mesh("Apron", corners, [tuple(range(len(corners)))], m)
-    field = tone("Autumn sedge", (86, 71, 41), 0.63, 19)
-    box((0, 55, -0.09), (270, 108, 0.13), field)
+    # Cut a matching opening in the two scenic planes.
+    from mathutils.geometry import tessellate_polygon
+
+    stage = collar_space()
+    bpy.context.view_layer.update()
+    for surface_name, outer, z, paint in [
+        ("Apron", corners, 0, m),
+        (
+            "Verge",
+            [Vector((x, y, -0.025)) for x, y in [(-135, 1), (135, 1), (135, 109), (-135, 109)]],
+            -0.025,
+            tone("Autumn sedge", (82, 68, 41), 0.64, 12, wear=True),
+        ),
+    ]:
+        inner = []
+        for t in np.linspace(0, -2 * pi, 240, endpoint=False):
+            pt = stage.matrix_world @ Vector((0.94 * cos(t), 0.94 * sin(t), 0))
+            inner.append(Vector((pt.x, pt.y, z)))
+        faces = tessellate_polygon([outer, inner])
+        mesh(surface_name, outer + inner, faces, paint)
     for side, xy in enumerate(A["A04_mast_bases"]["xy"]):
         tower(xy, side)
     return corners
@@ -736,14 +879,27 @@ def apron():
 def tower(xy, side):
     silver = tone("Dull zinc", (107, 106, 102), 0.34, 23)
     red = tone("Weathered red paint", (100, 56, 45), 0.54, 34, wear=True)
-    base = at(xy)
+    base = at(xy, 25.0) if side == 0 else at(xy)
     m = group("Lattice", base)
+    if side == 0:
+        box(
+            (0, 0, -base.z / 2),
+            (1.46, 1.42, base.z + 0.03),
+            tone("Concrete footing", (102, 92, 77), 0.44, 35),
+            m,
+            0.045,
+        )
+        box((0, 0, 0.014), (1.67, 1.64, 0.052), red, m, 0.015)
     box((0, 0, 0.135), (1.58, 1.58, 0.27), red, m, 0.04, silver)
 
     def leg(k, t):
-        u = 0.49 - 0.13 * t
+        u = (0.36 - 0.075 * t) if side == 0 else 0.49 - 0.13 * t
         return Vector(
-            (u * (1 if k % 2 else -1), u * (1 if k < 2 else -1), t * at((xy[0], 0.024), base.y).z)
+            (
+                u * (1 if k % 2 else -1),
+                u * (1 if k < 2 else -1),
+                t * (at((xy[0], 0.024), base.y).z - base.z),
+            )
         )
 
     steps = 20
@@ -760,54 +916,140 @@ def tower(xy, side):
 
 
 def sapling(pine, index, mats):
-    # One instanced mesh per cultivar. Branches carry loose sprays of
-    # triangular leaves with varying size, orientation and autumn colour.
+    """Forked trunks, boughs and small branching sprays, instanced by woodland()."""
     vs, fs, ids = [], [], []
     U = rng.uniform
 
-    def tri(a, b, c, mi):
+    def twig(a, b, r, mi):
+        v = Vector((r, 0, 0))
+        w = Vector((0, r, 0))
+        for off in (v, w):
+            i = len(vs)
+            vs.extend([a - off, a + off, b + off * 0.44, b - off * 0.44])
+            fs.append((i, i + 1, i + 2, i + 3))
+            ids.append(mi)
+
+    def spray(c, d, size, mi):
+        # Five irregular vertices per leaf cluster, folded across the midrib.
         i = len(vs)
-        vs.extend((a, b, c))
-        fs.append((i, i + 1, i + 2))
-        ids.append(mi)
-
-    def twig(a, b, w, mi):
-        v = Vector((w, 0, 0))
-        tri(a - v, a + v, b + v * 0.32, mi)
-        tri(a - v, b + v * 0.32, b - v * 0.32, mi)
-
-    lean = U(-0.046, 0.046)
-    twig(Vector((0, 0, 0)), Vector((lean, 0, 1)), 0.011, 0 if pine else 1)
-    base = 2 if pine else 5 + 3 * (index % 4)
-    for i in range(72):
-        t = U(0.13 if pine else 0.24, 0.996)
-        axis = Vector((lean * t, 0, t))
-        angle = 2.4 * i + U(-0.5, 0.5)
-        direction = Vector((cos(angle), sin(angle), 0))
-        radius = U(0.63, 1.05) * (
-            0.19 * (1 - t) ** 0.71 if pine else 0.185 * (1 - ((t - 0.59) / 0.44) ** 2) ** 0.57
+        side = Vector((-d.y, d.x, U(-0.37, 0.37))) * size * U(0.23, 0.48)
+        shaft = (d + Vector((0, 0, U(-1.15, -0.36) if pine else U(-1, 0.88)))) * size
+        vs.extend(
+            [
+                c,
+                c + shaft * 0.27 + side,
+                c + shaft * 0.8 + side * 0.53,
+                c + shaft,
+                c + shaft * 0.54 - side,
+            ]
         )
-        b = axis + direction * radius + Vector((0, 0, U(-0.065, -0.009) if pine else U(0.019, 0.091)))
-        twig(axis, b, 0.0021, 0)
-        for j in range(32):
-            u = rng.random() ** 0.66
-            c = axis.lerp(b, u)
-            size = (0.051 if pine else 0.078) * U(0.56, 1.16)
-            c += Vector((U(-0.77, 0.77), U(-0.78, 0.78), U(-0.71, 0.71))) * size
-            v = Vector((U(0.17, 0.71), U(-0.33, 0.33), U(-0.36, 0.36))) * size
-            w = Vector((U(-0.47, 0.47), U(-0.39, 0.39), U(0.4, 1.31))) * size
-            if pine:
-                w.z *= -0.87
-            shade = min(2, max(0, int(U(-0.25, 1.56) + 0.74 * t + 0.48 * u)))
-            tri(c - v * 0.61, c + v * 0.61, c + w, base + shade)
-    o = mesh("Fir" if pine else "Birch", vs, fs)
+        fs.extend([(i, i + 1, i + 4), (i + 1, i + 2, i + 3, i + 4)])
+        ids.extend([mi, mi])
+
+    lean = Vector((U(-0.052, 0.052), U(-0.023, 0.023), 1))
+    bark = 0 if pine else 1
+    top = Vector((0, 0, 0))
+    for k in range(9):
+        end = (k + 1) * lean / 9 + Vector((U(-0.005, 0.005), U(-0.005, 0.005), 0))
+        twig(top, end, 0.007 * (1 - k / 11), bark)
+        top = end
+    base = 2 if pine else 5 + 3 * (index % 4)
+    turns = range(72 if pine else 55)
+    for n in turns:
+        t = 0.14 + 0.83 * n / len(turns) + U(-0.02, 0.02)
+        a = lean * t
+        phi = 2.399 * n + U(-0.4, 0.4)
+        d = Vector((cos(phi), sin(phi), 0))
+        length = U(0.65, 1.22) * (
+            0.194 * (1 - t) ** 0.69 if pine else 0.178 * (1 - ((t - 0.55) / 0.49) ** 2) ** 0.58
+        )
+        lift = U(-0.07, 0.005) if pine else U(0.025, 0.164) * (1 - t) ** 0.4
+        b = a + d * length + Vector((0, 0, lift))
+        twig(a, b, 0.0021, 0 if pine or n % 3 else bark)
+        branch_tone = U(-0.42, 0.55)
+        for j in range(10):
+            c = a.lerp(b, U(0.28, 1))
+            angle = phi + (-1) ** j * U(0.56, 1.65)
+            side = Vector((cos(angle), sin(angle), 0))
+            cut = U(0.026, 0.077)
+            tip = (
+                c + side * cut + Vector((0, 0, cut * U(-0.72, -0.08) if pine else cut * U(0.22, 1.13)))
+            )
+            twig(c, tip, 0.00094, 0)
+            for k in range(12):
+                pos = c.lerp(tip, U(0.12, 1.07))
+                angle = phi + U(-pi, pi)
+                normal = Vector((cos(angle), sin(angle), 0))
+                pos += normal * U(0, 0.022) + Vector((0, 0, U(-0.019, 0.019)))
+                hue = (
+                    U(-0.55, 1.04)
+                    + branch_tone
+                    + 0.79 * t
+                    + 0.56 * (pos - a).length / max(length, 0.01)
+                )
+                shade = min(2, max(0, int(hue)))
+                spray(pos, normal, U(0.009, 0.036) if pine else U(0.009, 0.034), base + shade)
+    o = mesh("Spruce" if pine else "Birch", vs, fs)
     for m in mats:
         o.data.materials.append(m)
-    o.data.polygons.foreach_set("material_index", np.array(ids, dtype=np.int32))
+    o.data.polygons.foreach_set("material_index", np.asarray(ids, np.int32))
     geo = o.data
     geo.use_fake_user = True
     bpy.data.objects.remove(o, do_unlink=True)
     return geo
+
+
+def verge(corners, mats):
+    """Thin, bent seed stems and low weeds in patches separated by exposed soil."""
+    vs, fs, ids = [], [], []
+    U = rng.uniform
+    for _ in range(12800):
+        x, y = U(-36, 36), U(15, 36)
+        if all(
+            (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= -1.5
+            for a, b in zip(corners, corners[1:] + corners[:1])
+        ):
+            continue
+        patch = (
+            sin(1.43 * x + 0.39 * y) + 0.56 * sin(2.8 * y + 0.35 * x) + 0.41 * sin(4.21 * x - 0.55 * y)
+        )
+        if patch < U(-2.52, -0.13):
+            continue
+        size = U(0.035, 0.165) * (0.96 + patch * 0.29)
+        tint = rng.randrange(5)
+        for _ in range(rng.randint(3, 9)):
+            bx = x + U(-0.14, 0.14)
+            by = y + U(-0.13, 0.13)
+            h = size * U(0.52, 1.65)
+            dx = U(-0.094, 0.144)
+            w = U(0.002, 0.009)
+            i = len(vs)
+            vs.extend(
+                [
+                    (bx - w, by, -0.034),
+                    (bx + w, by, -0.034),
+                    (bx + dx * 0.36 + 0.7 * w, by, 0.65 * h),
+                    (bx + dx * 0.36 - 0.7 * w, by, 0.65 * h),
+                    (bx + dx, by + 0.06, h),
+                ]
+            )
+            fs.extend([(i, i + 1, i + 2, i + 3), (i + 3, i + 2, i + 4)])
+            ids.extend([tint, tint])
+            if rng.random() < 0.095:
+                i = len(vs)
+                vs.extend(
+                    [
+                        (bx + dx - w * 1.45, by, h),
+                        (bx + dx + w * 1.45, by, h),
+                        (bx + dx * 1.13, by, h + 0.026),
+                    ]
+                )
+                fs.append((i, i + 1, i + 2))
+                ids.append(5)
+    grass = mesh("Bent grass and seed heads", vs, fs)
+    for k in (8, 9, 12, 15, 6, 10):
+        grass.data.materials.append(mats[k])
+    grass.data.polygons.foreach_set("material_index", np.asarray(ids, np.int32))
 
 
 def woodland(corners):
@@ -830,18 +1072,22 @@ def woodland(corners):
         (62, 57, 24),
         (79, 69, 34),
     ]
-    mats = [tone("Autumn", col, 0.34, 134) for col in colours]
+    mats = [tone("Autumn", col, 0.46, 196) for col in colours]
+    mats[1] = tone("Peeling bark", (138, 126, 105), 0.77, 103, (1, 0.65, 4.1), wear=True)
     trees = [sapling(i < 4, i, mats) for i in range(16)]
     xs, ys = np.array(A["A09_treeline"]["xy"]).T
-    for row, (depth, count) in enumerate(((60, 146), (48, 146), (39, 132), (33, 92))):
+    for row, (depth, count) in enumerate(((65, 132), (49, 130), (41, 116), (35, 91), (32, 82))):
         for i in range(count):
             x = (i + rng.uniform(0, 0.98)) / count * 1.06 - 0.03
-            y = depth + rng.uniform(-2.7, 2.7)
+            y = depth + rng.uniform(-2.5, 2.5)
             canopy = float(np.interp(x, xs, ys))
             height = at((x, canopy), y).z
             p = at((x, C["horizon_y"]), y)
             pine = rng.random() < (0.43 if row == 0 else 0.245)
             factor = rng.uniform(0.76, 0.98) if row < 2 else rng.uniform(0.42, 0.87)
+            if row == 4:
+                factor = rng.uniform(0.22, 0.55)
+                pine = rng.random() < 0.065
             o = bpy.data.objects.new(
                 "Conifer" if pine else "Deciduous",
                 trees[rng.randrange(4) if pine else rng.randrange(4, 16)],
@@ -849,28 +1095,42 @@ def woodland(corners):
             scene.collection.objects.link(o)
             o.location = (p.x, y, -0.05)
             h = height * factor
-            o.scale = (h * 0.9, h * 0.9, h)
+            wide = rng.uniform(0.56, 1.01) if row < 4 else rng.uniform(1.05, 1.63)
+            o.scale = (h * wide, h * wide, h)
             o.rotation_euler.z = rng.uniform(-1.15, 1.15)
-    # Dry stems break up the edge of the clearing.
-    vs, fs = [], []
-    for i in range(28000):
-        x, y = rng.uniform(-39, 39), rng.uniform(16, 38)
-        # Grass roots stay outside the paved polygon.
-        if all(
-            (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= -0.44
-            for a, b in zip(corners, corners[1:] + corners[:1])
-        ):
-            continue
-        h = rng.uniform(0.04, 0.31)
-        start = len(vs)
-        vs.extend([(x - 0.023, y, -0.06), (x + 0.023, y, -0.06), (x + rng.uniform(-0.14, 0.14), y, h)])
-        fs.append((start, start + 1, start + 2))
-    grass = mesh("Dead grass", vs, fs, mats[8])
-    for k in (9, 12, 15):
-        grass.data.materials.append(mats[k])
-    grass.data.polygons.foreach_set(
-        "material_index", np.random.default_rng(SEED).integers(0, 4, len(fs), dtype=np.int32)
-    )
+    # The distant belt remains visible between near crowns. Dapple the
+    # contour with individual heights instead of exposing sky at ground level.
+    back = material("Distant canopy")
+    point = node("NewGeometry").outputs["Position"]
+    pigment = add(mul(0.7, noise(point, 0.61, 5, 0.69)), mul(0.3, noise(point, 4, 3)))
+    surface(ramp(pigment, [(0.23, (36, 35, 20)), (0.47, (65, 59, 29)), (0.7, (109, 94, 45))]))
+    belt = []
+    faces = []
+    for i in range(2049):
+        x = 1.04 * i / 2048 - 0.02
+        top = max(0.531, float(np.interp(x, xs, ys)) + 0.018)
+        y = top + rng.uniform(-0.004, 0.006)
+        belt.extend([at((x, 0.62), 91), at((x, y), 91)])
+        if i:
+            n = 2 * i
+            faces.append((n - 2, n, n + 1, n - 1))
+    mesh("Far tree belt", belt, faces, back)
+    for x, tree_type, wide in (
+        (0.11, 6, 0.52),
+        (0.161, 10, 0.73),
+        (0.198, 2, 0.87),
+        (0.371, 7, 0.52),
+        (0.883, 0, 0.71),
+        (0.942, 3, 0.86),
+        (0.989, 1, 0.81),
+    ):
+        y = 31.5
+        h = at((x, float(np.interp(x, xs, ys))), y).z
+        o = bpy.data.objects.new("Foreground crown", trees[tree_type])
+        scene.collection.objects.link(o)
+        o.location = (at((x, 0.5), y).x, y, -0.05)
+        o.scale = (h * wide, h * wide, h)
+    verge(corners, mats)
 
 
 def landscape(key):
@@ -1052,8 +1312,8 @@ def denoise(path):
     render = bpy.data.images.new("Filtered Cycles", width=w, height=h, float_buffer=True)
     # Key art only. Shoulder on warm spill in scene-linear RGB. Neutral
     # clouds and the clipped core retain their original white balance.
-    warmth = np.clip((dest[:, :, 0] - dest[:, :, 2]) / .48, 0, 1)
-    for channel, strength in enumerate((.072, .107, .28)):
+    warmth = np.clip((dest[:, :, 0] - dest[:, :, 2]) / 0.48, 0, 1)
+    for channel, strength in enumerate((0.072, 0.107, 0.28)):
         dest[:, :, channel] *= 1 - strength * warmth
     rgba[:, :, :3] = np.clip(dest, 0, 1)
     rgba[:, :, 3] = 1
@@ -1076,8 +1336,12 @@ def manifest():
         with file.open("rb") as f:
             header = f.read(26)
         assert header[:8] == b"\x89PNG\r\n\x1a\n" and header[24:] == bytes([16, 2])
-        assert (int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")) == (W, H)
         key = name[:3]
+        width, height = canvas(key)
+        assert (int.from_bytes(header[16:20], "big"), int.from_bytes(header[20:24], "big")) == (
+            width,
+            height,
+        )
         role = "look_target_only" if key == "K00" else "raw_plate"
         matte = "white" if name.endswith("_white") else "black"
         prompt = prompts[key]
@@ -1091,9 +1355,11 @@ def manifest():
             "sha256": digest(file),
             "phase": 3,
             "role": role,
-            "source": "WO-005, original offline scene from CONTRACT §5.3",
-            "width": W,
-            "height": H,
+            "source": "WO-005B, offline scene from CONTRACT §5.3"
+            if key not in {"P07", "P09", "P10"}
+            else "WO-005, original offline scene from CONTRACT §5.3",
+            "width": width,
+            "height": height,
             "bit_depth": 16,
             "transfer": "srgb",
             "alpha": "none",
@@ -1110,6 +1376,9 @@ def manifest():
             "samples": 20 if key == "K00" else 1 if key == "P00" else 6,
         }
         if key == "K00":
+            if record["sha256"] == "3182a7eebda4a41393c004def7069f3fcd89666ffd9ee3968995f9b08e448634":
+                record["source_commit"] = "5ebb4bd3eeff760caa63d9ebdeb38548fe37e2c5"
+                record["source"] = "WO-005, original offline scene from CONTRACT §5.3"
             record["denoiser"] = "OpenImageDenoise 1.4.3, RT, linear RGB"
             record["grade"] = "Linear warm-spill shoulder after denoising"
             record["thermal_lut_sha256"] = digest(args.lut_dir / "thermal_lut.exr")
@@ -1169,6 +1438,35 @@ def save(name):
     print("WRITTEN", path, flush=True)
 
 
+def coverage_pass(name):
+    """Measure coverage with the same camera rays as the plate, outside the delivery set."""
+    folder = args.coverage_dir.resolve()
+    if folder.is_relative_to(DEST.resolve()) or folder == args.out_dir.resolve():
+        raise ValueError("Use a scratch directory for coverage proofs")
+    folder.mkdir(parents=True, exist_ok=True)
+    colours = []
+    for rgb in [(0, 0, 0, 1), (1, 0, 0, 1), (0, 1, 0, 1)]:
+        mat = material("Coverage")
+        surface(rgb, unlit=True)
+        colours.append(mat)
+    # Red = cover. Green = foreground lattice. All other objects remain
+    # present as opaque holdouts, including the small foreground trim.
+    seen = set()
+    for obj in scene.objects:
+        if obj.type != "MESH" or obj.data in seen:
+            continue
+        seen.add(obj.data)
+        owner = obj
+        while owner.parent:
+            owner = owner.parent
+        channel_id = 1 if owner.name == "Olive cover" else 2 if owner.name == "Lattice" else 0
+        for i in range(len(obj.data.materials)):
+            obj.data.materials[i] = colours[channel_id]
+    scene.render.filepath = str(folder / (name + ".png"))
+    bpy.ops.render.render(write_still=True)
+    stable_png(Path(scene.render.filepath))
+
+
 def build(name):
     key = name[:3]
     reset(key)
@@ -1193,6 +1491,8 @@ def build(name):
         key_bands(name)
         return
     save(name)
+    if args.coverage_dir and key in {"P01", "P03"}:
+        coverage_pass(name)
     if name in PAIRS:
         scene.world.node_tree.nodes.get("Background").inputs[0].default_value = (1, 1, 1, 1)
         save(name + "_white")
@@ -1209,6 +1509,9 @@ def run():
     parser.add_argument("--finish-key", type=Path, help="Resume with a raw Cycles K00")
     parser.add_argument("--manifest", action="store_true", help="Index an existing full set")
     parser.add_argument("--bands", type=Path, help="Fresh scratch directory for resumable K00 tiles")
+    parser.add_argument(
+        "--coverage-dir", type=Path, help="Optional foreground and isolated coverage proofs"
+    )
     parser.add_argument("--preview", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
     if (args.preview or args.raw_key) and args.out_dir.resolve().is_relative_to(DEST.resolve()):

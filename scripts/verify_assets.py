@@ -238,7 +238,8 @@ def verify(manifest, out, phase=4, trial=None):
         if phase == 3:
             require(names == PLATES, f"plate set mismatch {sorted(names ^ PLATES)}")
             for name in sorted(PAIRS):
-                check_pair(masks[name], masks[name+"_white"])
+                black, white = masks[name], masks[name+"_white"]
+                check_pair(black, white, exact=name == "P06_hull")
                 report.append(f"PASS {name} companion alignment")
         unknown = []
         for path in root.rglob("*"):

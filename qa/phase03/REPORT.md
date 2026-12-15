@@ -98,3 +98,62 @@ python3 scripts/phase01_look.py --frame 240 --capture assets/raw_plates/K00_mast
 ```
 
 The final image shows a white core, warm folds, darker upper smoke, a lit foreground and five distinct silhouettes. No visible band boundary appeared in the assembled image. Across the seven joins the mean absolute row step was 0.84–1.021× the local median over 21 row steps. The P plates have no scene lighting, smoke, baked reflections, labels or stencils. The red acrylic uses transmission colour with two backgrounds. Its specular response belongs to later shading. The comparison checks local colour and registration. Fable and the Lead still need to judge visual fidelity, particularly the canopy, puddle highlights and smoke shape against the reference.
+
+---
+
+## WO-005B · Phase 3 polish · 2026-12-16
+
+**Ready for Fable’s delta audit.** This update follows the review at `bf67de6` of the first delivery at `5ebb4bd`. The current manifest lists 24 production images and one grading reference. All are native 16-bit RGB. The results below supersede the first delivery’s counts and grading measurements. Visual sign-off remains with the Lead.
+
+### Changes and evidence
+
+| Finding | Change | Result |
+|---|---|---|
+| F-1 | Staggered the concrete joints and added broken seams, fine cracks, aggregate, damp patches and stains. Rebuilt the woodland with branching birch, irregular spruce boughs, clustered leaves and a mixed grass verge. Added worn edges and brushed grain to the painted surfaces and console. P11 shares the console finish. | P01 and P02 retain identical sky cutouts. L03–L05 pass. The plates remain unlit for later shading. |
+| F-2 | Aligned the edge view with the camera ray. | P05 occupies 105 × 1,317 px at (1865, 462), down from 501 px wide. |
+| F-3, F-4 | Rendered the P06 pair on a 2,160 × 3,840 portrait canvas at 1× with only the background changed. | The median body width is 303 px. The full mask spans 305 × 3,698 px including the outer edges. Both masks match exactly. The verifier rejects a missing companion, a landscape canvas and a one-pixel shift. |
+| F-5 | Flattened the lower sky gradient. | Mean sRGB in 8-bit equivalents across rows 972–1295 is [175.94, 173.94, 180.94]. The last row averages [174.02, 172.02, 179.02]. |
+| F-6 | Retained the original K00 from `5ebb4bd` under the Lead’s optional fallback. Native Cycles attempts with the revised cap and crop crashed during the first band. | The manifest pins the source commit. K00 remains a grading reference only. L06 and R07 still pass. |
+| F-7 | Added optional coverage renders for P01 and P03 with identical camera sampling. | Foreground trim fully hides 574 pixels and partly hides 160 more. Preserve this occlusion when compositing. The QA masks stay outside the manifest. |
+| F-8 | Moved the left lattice into the foreground. | The coverage pass confirms visibility at the A04 left base pixel (24, 1422). |
+| F-9 | Added recessed olive wall panels, stepped rings and raised trim in P02. | The P01/P02 difference spans 1,348 × 335 px at (991, 1613). Zero changed pixels fall outside P03 or behind fully occluding trim. |
+
+### Verification
+
+All commands below exited 0. The file audit passed 25 image checks and eight companion checks with zero failures. The proof found zero unequal silhouette pixels across all eight pairs. All 14 baker tests passed. Two independent render sets matched byte for byte on all 24 P images. The second render process stopped after P07, so P08 through P11 were rendered again in a fresh process before comparison.
+
+| ΔE00 | L01 | L02 | L03 | L04 | L05 | L06 | R07 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Measured | 0.867 | 1.633 | 3.253 | 0.831 | 1.847 | 2.433 | 2.146 |
+
+All five idle regions are below the 6.0 limit. The retained key art has a mean linear L06 lift of 2.500× relative to the revised idle capture. The difference from the prior ratio comes from the updated apron.
+
+```sh
+python3 scripts/verify_assets.py --audit-phase3 --manifest assets/raw_plates/MANIFEST.json --out-dir /tmp/phase03_self_audit
+python3 scripts/phase03_proof.py --out-dir /tmp/phase03_self_audit
+python3 scripts/phase01_look.py --frame 0 --capture /tmp/phase03_self_audit/idle.png --transfer srgb
+python3 scripts/phase01_look.py --frame 240 --capture assets/raw_plates/K00_master_key_art.png --transfer srgb
+python3 scripts/test_phase04_bakers.py -v
+```
+
+For this revision, use the environment and `render_plates` function from the Reproduction section above. Replace the earlier render commands with the following scratch run. Keep K00 at its pinned revision. The coverage option produces two extra diagnostic images in a separate directory. The proof converts them to linear `isolated_coverage.png` and `visible_coverage.png` for edge review.
+
+```sh
+set -eu
+render_plates P00 P01 P02 P03 P04 P05 P06 P07 P08 P09 P10 P11 \
+  --out-dir "$work/repeat" --coverage-dir "$work/coverage"
+git show 5ebb4bd:assets/raw_plates/K00_master_key_art.png > "$work/repeat/K00_master_key_art.png"
+render_plates --manifest --out-dir "$work/repeat"
+for file in assets/raw_plates/*.png assets/raw_plates/MANIFEST.json; do
+  cmp "$file" "$work/repeat/$(basename "$file")"
+done
+python3 scripts/phase03_proof.py --coverage-dir "$work/coverage" --out-dir /tmp/phase03_self_audit
+```
+
+| Evidence | SHA-256 |
+|---|---|
+| `assets/raw_plates/MANIFEST.json` | `ba9a10196428db9a473e62d64fef3ebb2cd019267cd6c7bb364e5c59ee6c538b` |
+| `assets/raw_plates/K00_master_key_art.png` | `3182a7eebda4a41393c004def7069f3fcd89666ffd9ee3968995f9b08e448634` |
+| `/tmp/phase03_self_audit/idle.png` | `4253f3cee6c4f42cb0987eb872302613870e54a62e27e1c9666198562df6d460` |
+| `/tmp/phase03_self_audit/VERIFY.md` | `6e9259cfeabd903c3db1c3f3a629a19375563f15c9a8ea5fd9045264a8535949` |
+| `/tmp/phase03_self_audit/proof.json` with coverage | `d782a0d3b1834a1f47a65f16466017c1769b5505e777bbd096b99d82c23ca544` |
