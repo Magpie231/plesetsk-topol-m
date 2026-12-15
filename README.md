@@ -8,8 +8,8 @@ overlay.
 > **Status: Phase 1 signed off (Contract v1.5); Phases 2 & 3 unblocked.** Reference dissection,
 > locked `CUES(t)` (`C00`–`C17`), S01 anchors/camera solve (`px_per_m = 162.9`), and sample
 > register (`R01`–`R09`) are audited by Fable (`qa/phase01/AUDIT.md`) and merged to `main`.
-> The Production Bible is **[`docs/CONTRACT.md`](docs/CONTRACT.md)**. Where it and anything else
-> disagree, the contract wins.
+> - **Production Bible:** **[`docs/CONTRACT.md`](docs/CONTRACT.md)** (where anything disagrees, the contract wins).
+> - **Active Work Orders (for all agents):** **[`docs/WORK_ORDERS.md`](docs/WORK_ORDERS.md)** — scan `origin/main:docs/WORK_ORDERS.md` for `OPEN` work orders assigned to your role.
 
 ## What it does
 
@@ -55,7 +55,8 @@ plesetsk-topol-m/
 ├── docs/
 │   ├── CONTRACT.md              # Production Bible: standards, paths, anchors, Ban List, Done Means
 │   ├── TIMELINE_CUES.md         # Deterministic CUES(t) schema (locked in Phase 1)
-│   └── QA_GATES.md              # Pass/Fail sign-off checklists, Phases 1–10
+│   ├── QA_GATES.md              # Pass/Fail sign-off checklists, Phases 1–10
+│   └── WORK_ORDERS.md           # Lead dispatch board: OPEN / IN_REVIEW / DONE agent work orders
 ├── refs/
 │   └── README.md                # Reference URLs + local fetch commands (media gitignored)
 ├── assets/
