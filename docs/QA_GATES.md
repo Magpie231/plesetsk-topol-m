@@ -1,6 +1,6 @@
 # QA_GATES — Pass/Fail Sign-off, Phases 1–10
 
-> **Status:** v1.10, Phases 1–3 signed off · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
+> **Status:** v1.11, Phases 1–4 signed off · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
 > Owners, auditors and dependencies are listed in CONTRACT §6.
 
 ## How a gate works
@@ -80,8 +80,8 @@ Pass:
 - [x] Stems `a01`–`a06` (CONTRACT §8) are present at 48 kHz, as 24-bit/32f WAV or FLAC.
 - [x] Each stem has its integrated loudness and true peak recorded in
       `assets/audio/MANIFEST.json`. A trial sum placed at the Phase 1 cue offsets peaks at
-      ≤ −1.0 dBTP (`−2.90 dBTP` / `−13.7 LUFS` after v1.9 reference-sampled remaster of `a03`–`a06`
-      from `refs/aLLJIVimP7M.mkv`, 480-sample C00 pre-roll, `verify_assets.py --audit-phase2` 0 failures).
+      ≤ −1.0 dBTP (`−2.90 dBTP` / `−13.6 LUFS` after v1.9 reference-sampled remaster of `a03`–`a06`
+      from `refs/aLLJIVimP7M.mkv`, locked `C02` keys, 480-sample C00 pre-roll, delta-audited by Astra `3ee30c6`).
 - [x] Transients of `a01`, `a02` and `a04` are marked (sample index) for audio-onset alignment.
 - [x] No clicks, DC offset or truncated tails: the tail decays to below −60 dBFS before the
       end of the file (all tails `< −74.2 dBFS`).
@@ -143,37 +143,41 @@ near-black or translucent subject.
 **Owner** Astra 6.3 · **Auditor** Fable · **Depends on** 2 (studies), 3
 
 Pass:
-- [ ] `scripts/process_plates.py` runs from a clean checkout and reproduces every processed
-      file: byte-identical sha256, or a documented deterministic tolerance.
-- [ ] Every plate and sprite is resampled to the 4K canvas with Lanczos-3 in linear light.
-      Upscale factors are recorded (G.5).
-- [ ] The full PBR stack (CONTRACT §2.1) exists for every hero plate and sprite, including
-      `_matid`.
-- [ ] Wet-puddle and dry-concrete roughness fall in their calibrated ranges and use separate
+- [x] `scripts/process_plates.py` runs from a clean checkout and reproduces every processed
+      file: **160/160 files byte-identical** across Owner repeat bake and Auditor independent repro
+      (manifest `6f99e438…1202`).
+- [x] Every plate and sprite is at native 4K (`upscale_factor = 1.0`, Lanczos-3 linear-light
+      identity recorded on all 137 products; `P06` preserved at `2160×3840` portrait).
+- [x] The full PBR stack (CONTRACT §2.1) exists for every hero plate and sprite, including
+      `_matid` (16 stacks × 8 maps = 128 products + `P08` emissive mask).
+- [x] Wet-puddle (`matid == 1`, `0.128–0.156` in `0.08–0.18`) and dry-concrete (`matid == 2`,
+      `0.652–0.789` in `0.55–0.85`) roughness fall in their calibrated ranges and use separate
       material IDs.
-- [ ] Alpha pipeline per CONTRACT §4.1, two-background mattes per §4.4, and the
-      premultiplication validity check passes.
-- [ ] **G.2 passes**: `verify_assets.py` exits 0, contact sheets for all 4 backgrounds are
-      produced, and `qa/phase04/VERIFY.md` is committed.
-- [ ] Curl maps are toroidal (G.2 seam check). 6-way or density/emissive flipbooks are
-      delivered per CONTRACT §3.1.
-- [ ] `thermal_lut` (16-bit PNG + JSON sidecar + EXR master) is built only from the Phase 1
-      `samples`. The clipped-pixel exclusion and blackbody extension are documented, and
-      `peak_linear` > 1.0.
-- [ ] `bluenoise_256.png` is made by void-and-cluster with 4 channels. Its radially averaged
-      power spectrum shows suppressed low frequencies (plot in the report).
-- [ ] The `ПУСК` legend and the stencil markings are composited from vector or high-DPI type
-      at native 4K. Font files and licences are in the manifest.
-- [ ] **G.4 passes** (light sweep) for every normal map.
+- [x] Alpha pipeline per CONTRACT §4.1, two-background mattes per §4.4 (8 pairs), and the
+      premultiplication validity check passes (0 LSB16 violations).
+- [x] **G.2 passes**: `verify_assets.py --complete` exits 0 (`0` halo pixels across `#000000`,
+      `#555555`, `#FFFFFF`, `#FF8800`), contact sheets generated, and `qa/phase04/VERIFY.md` committed.
+- [x] Curl maps are toroidal (G.2 seam check, max ratio `0.935`). 6-way smoke flipbooks
+      (`sixway_RLT`, `sixway_BBF`, `sixway_density`, `sixway_emissive`, 24 × 256²) delivered.
+- [x] `thermal_lut` (16-bit PNG + JSON sidecar + EXR master) is built only from the Phase 1
+      `samples` (`R01` 69,828 clipped pixels excluded), blackbody C⁰/C¹ join documented,
+      `peak_linear = 5.03292` (> 1.0).
+- [x] `bluenoise_256.png` is made by void-and-cluster with 4 channels; radially averaged FFT
+      low/high ratio `0.00015` (< 0.1), plot `bluenoise_power.svg` in `qa/phase04/REPORT.md`.
+- [x] The `ПУСК` legend and `04` stencil markings are composited from SIL OFL 1.1 Noto vector
+      type at native 4K; font filenames, SHA-256 digests and licence recorded in `MANIFEST.json`.
+- [x] **G.4 passes** (directional light sweep, 72 azimuths × 3 elevations, 0.00000% direct rear
+      leakage) for all 16 PBR normal maps; G.5 GPU readback (`0.001 LSB16`) & idle match
+      (`ΔE2000 0.014`) verified by Auditor on `13e1888`.
 
 Auto-fail: any halo or seam failure; any hardcoded fire ramp; text sourced from Banana; a
 processed sprite that is not premultiplied, or not flagged.
 
 | Role | Name | Date | Commit |
 |---|---|---|---|
-| Owner | | | |
-| Auditor | | | |
-| Lead | | | |
+| Owner | Astra 6.3 (`qa/phase04/REPORT.md`, `WO-012`) | 2026-12-16 | `13e1888` |
+| Auditor | Fable (`qa/phase04/AUDIT.md`, `WO-014`) | 2026-12-16 | `56379a2` (audited `13e1888`) |
+| Lead | Magpie231 (Lead, v1.11 sign-off) | 2026-12-16 | `13e1888` |
 
 ---
 
