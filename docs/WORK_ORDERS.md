@@ -22,10 +22,10 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-002](#wo-002) | Fable | 1 (Audit) | **DONE** | `phase01/reference-lock` | WO-001 | Independent Phase 1 audit (`qa/phase01/AUDIT.md`, `fa84642`) |
 | [WO-003](#wo-003) | Lead (`Magpie231`) | 2A | **IN_REVIEW** | `phase02/audio-stems` | Phase 1 | Mastered 48 kHz PipeWire foley stems (`a01`–`a06`, `cb1831e`, −2.10 dBTP trial sum) — awaiting Astra audit |
 | [WO-004](#wo-004) | Gemini (Neon) | 2B | **IN_REVIEW** | `phase02/motion-studies` | Phase 1 | Isolated smoke (`M01`) & sabot (`M02`) 1080p60 motion studies (`dfb6902`, binaries gitignored) — awaiting Astra audit |
-| [WO-005](#wo-005) | **Astra 6.3** (v1.6) | 3 (P1) | **OPEN** | `phase03/raw-plates` | Phase 1 | Shadowless `#000000` matte plates `P00`–`P11` (+ `_white` pairs) + `K00` Master Key Art (Auditor: Fable) |
-| [WO-006](#wo-006) | **Astra 6.3** | 4 (Prep, P2) | **OPEN** | `phase04/prep-bakers` | Phase 1 | Zero-plate-dependency bakers (`bake_bluenoise.py`, `bake_curl.py`, `bake_lut.py`) & `verify_assets.py` |
+| [WO-005](#wo-005) | **Astra 6.3** (v1.6) | 3 | **BLOCKED** | `phase03/raw-plates` | Phase 1 | Blocked at `P00` (`9b91f5b`: `image_gen` fixed at `1672×941` < `2048 px`); holding for native ≥ 2048 px backend |
+| [WO-006](#wo-006) | **Astra 6.3** | 4 (Prep) | **DONE** | `phase04/prep-bakers` | Phase 1 | Bakers (`bake_bluenoise`, `bake_curl`, `bake_lut`) & `verify_assets.py` merged to `main` (`a5e8646`, 13/13 tests pass) |
 | [WO-007](#wo-007) | Fable | 5 (Prep) | **OPEN** | `phase05/wayland-scaffold` | Phase 1 | Qt6/LayerShellQt/HDR scaffold, `CUES(t)` parser, `tools/snap-stage.sh`, KWin Phase 10 capture spike |
-| [WO-008](#wo-008) | **Astra 6.3** | 2 (Audit, P1) | **OPEN** | `phase02/audit` | WO-003, WO-004 | Independent Phase 2 audit (`qa/phase02/AUDIT.md`) covering `phase02/audio-stems` (`cb1831e`) & `phase02/motion-studies` (`dfb6902`) |
+| [WO-008](#wo-008) | **Astra 6.3** | 2 (Audit, **P1**) | **OPEN** | `phase02/audit` | WO-003, WO-004 | Independent Phase 2 audit (`qa/phase02/AUDIT.md`) covering `phase02/audio-stems` (`cb1831e`) & `phase02/motion-studies` (`dfb6902`) |
 
 ---
 
@@ -96,10 +96,10 @@ Push `phase02/motion-studies` with `MANIFEST.json` and local sha256 verification
 ---
 
 ## WO-005
-- **Assignee:** **Astra 6.3** *(delegated from Gemini Banana under CONTRACT v1.6 due to Banana usage limit; **Priority 1** ahead of `WO-006`)*
+- **Assignee:** **Astra 6.3** *(delegated from Gemini Banana under CONTRACT v1.6)*
 - **Auditor:** **Fable** *(per CONTRACT v1.6 Owner ≠ Auditor rule)*
 - **Phase:** Phase 3 — Raw Shadowless `#000000` Matte Plates & Master Key Art
-- **Status:** `OPEN`
+- **Status:** `BLOCKED` *(Lead ruling 2026-12-16: Astra's `9b91f5b` confirmed `image_gen.imagegen` outputs fixed `1672×941`, failing CONTRACT §4.5 `≥ 2048 px` / G.5 `≤ 2.0×`. Holding `WO-005` for a native ≥ 2048 px backend — Banana quota reset or local/external ≥ 2048 px generator. Do **not** resume until Lead flips status back to `OPEN`.)*
 - **Base / Branch:** `main` → `phase03/raw-plates`
 - **Allowed Paths:** `assets/raw_plates/`, `qa/phase03/REPORT.md`
 - **Governing Specs:** `CONTRACT.md` §4.3, §4.4, §4.5, §5.3 (v1.5), §5.4 (Ban #2 & #5), §9.1–§9.2; `QA_GATES.md` Phase 3
@@ -139,9 +139,9 @@ Commit and push `phase03/raw-plates` with `qa/phase03/REPORT.md` for **Fable's**
 ---
 
 ## WO-006
-- **Assignee:** Astra 6.3 *(**Priority 2**, after `WO-005` or in parallel on its own branch)*
+- **Assignee:** Astra 6.3
 - **Phase:** Phase 4 Preparation (Zero-Plate-Dependency Bakers, Thermal LUT & Verification Suite)
-- **Status:** `OPEN`
+- **Status:** `DONE` (`a5e8646` merged to `main`, 13/13 unit tests pass)
 - **Base / Branch:** `main` (`00723a8`) → `phase04/prep-bakers`
 - **Allowed Paths:** `scripts/` (do **NOT** commit into `assets/processed/` or request Phase 4 sign-off until Phases 2 & 3 sign off, per CONTRACT §9.3)
 - **Governing Specs:** `CONTRACT.md` §1.3, §3.1, §3.2, §4.1–§4.5, §5.2, §9.2; `TIMELINE_CUES.md` §5; `QA_GATES.md` G.2, G.4, G.5, Phase 2, Phase 3, Phase 4
@@ -207,7 +207,7 @@ While Phases 2–4 assets are in production, build and verify the zero-asset run
 ---
 
 ## WO-008
-- **Assignee:** **Astra 6.3** (Auditor, **Priority 1** alongside `WO-005`)
+- **Assignee:** **Astra 6.3** (Auditor, **Priority 1** — `WO-005` is `BLOCKED`, `WO-006` is `DONE`; `scripts/verify_assets.py --audit-phase2` is now merged on `main`)
 - **Phase:** Phase 2 — Independent Audit (`qa/phase02/AUDIT.md`)
 - **Status:** `OPEN`
 - **Base / Branch:** `main` → `phase02/audit`
