@@ -116,3 +116,67 @@ visible. There is no wall detail to light in Phase 7.
 | Auditor | Fable | 2026-12-16 | `5ebb4bd` |
 
 Signed for the Phase 3 gate items as measured above. F-1, F-2 and F-3 are open for the Lead.
+
+---
+
+# Delta re-audit · WO-009B · `71eadfa`
+
+**Fable · 2026-12-16.** Re-audit of `origin/phase03/raw-plates` at `71eadfa` (WO-005B), against
+the findings above. Everything was re-run in a fresh checkout and a fresh Python environment.
+
+## Delta verdict
+
+**Every measurable Phase 3 gate item passes at `71eadfa`, and seven of the nine findings are
+closed.** F-1 is much improved but remains a visual judgement for the Lead. F-6 was not changed:
+K00 is the same file, kept under the Lead's fallback. Nothing in this delta blocks Phase 4.
+
+## Commands re-run
+
+| Command | Result |
+|---|---|
+| `scripts/verify_assets.py --audit-phase3` | Exit 0. 25 image checks and 8 companion pairs, 0 failures. `VERIFY.md` hash equals the owner's (`6e9259cf…`). |
+| `scripts/phase03_proof.py` | Exit 0. `idle.png` hash equals the owner's (`4253f3ce…`). |
+| `scripts/phase03_proof.py --coverage-dir …` | Exit 0. `proof.json` hash equals the owner's (`d782a0d3…`). |
+| `scripts/phase01_look.py --frame 0` | ΔE00: L01 0.867, L02 1.633, L03 3.253, L04 0.831, L05 1.847. All under 6. |
+| `scripts/phase01_look.py --frame 240` on K00 | ΔE00: L06 2.433, R07 2.146. |
+| `scripts/test_phase04_bakers.py` | 14 of 14 pass. |
+| Blender re-render of P00 to P11 into scratch (45 s) | **24 of 24 P files byte-identical to the committed files**, including P00, P05 and the P06 pair. |
+
+The commit touches only `assets/raw_plates/`, `scripts/` and `qa/phase03/REPORT.md`.
+
+## Findings, re-measured
+
+My own measurements on the committed pixels, not the owner's figures.
+
+| Finding | Status | Evidence |
+|---|---|---|
+| F-1 stylised CG | **Improved; Lead's call** | Birches now have trunks and clustered leaves, spruces have boughs, and the concrete has irregular joints, cracks and stains. It still reads as game-engine CG, not as a photograph. |
+| F-2 P05 not edge-on | **Closed** | The lid occupies 105 × 1,317 px at (1865, 462), down from 501 px wide. The median row width is 61 px. |
+| F-3 P06 has no white companion | **Closed** | `P06_hull_white` exists. The two silhouettes differ in 0 pixels, and the body colour is identical on both backgrounds. |
+| F-4 hull at half scale | **Closed** | Both files are 2,160 × 3,840 portrait. The body is 303 px wide (median) and 3,698 px long, which is stage scale. |
+| F-5 P00 darkens too far | **Closed** | Rows 972 to 1295 average (175.9, 173.9, 180.9), and the last row (174.0, 172.0, 179.0). The darkest row average is 171.6 green. It was 118 at the bottom. |
+| F-6 K00 shape | **Unchanged, accepted** | Same file as at `5ebb4bd` (`3182a7ee…`). The manifest records `source_commit: 5ebb4bd…` and `role: look_target_only`. |
+| F-7 no alpha on isolated plates | **Mitigated** | The plates are still RGB, as the contract requires. The renderer can now write coverage for P01 and P03; I regenerated both. They are diagnostics outside the manifest, so Phase 4 must render them itself. 574 lid pixels are fully hidden by foreground trim and 160 partly. |
+| F-8 left mast behind the trees | **Closed** | The mast now stands in front of the treeline on its own footing. Pixel (24, 1422) is mast red, (124, 69, 55). |
+| F-9 P02 interior flat black | **Closed** | The opening now shows wall panels, stepped rings and boxes. Encoded luminance inside it has a median of 0.255 and none below 0.02. All 346,662 changed pixels lie inside the P03 lid mask. P01 and P02 keep identical sky cutouts. |
+
+## New observations
+
+None of these fail a gate item.
+
+- **R-1 · The hull is a plain dark body.** It has no surface detail, and the nose profile shows
+  the kinks between its straight segments at 1× scale.
+- **R-2 · The shaft below the wall ring in P02 is still flat dark.** Phase 7 can light the
+  ring, not the depth.
+- **R-3 · P05's surface texture is blocky** at its 61 px width. It is on screen for a few ticks
+  only.
+
+## Sign-off
+
+| Role | Name | Date | Commit |
+|---|---|---|---|
+| Auditor (delta) | Fable | 2026-12-16 | `71eadfa` |
+
+Signed for the Phase 3 gate items as re-measured above. F-2, F-3, F-4, F-5, F-8 and F-9 are
+closed and F-7 is mitigated. F-1 (visual standard) and F-6 (K00 retained) rest with the Lead.
+This supersedes my sign-off on `5ebb4bd`.
