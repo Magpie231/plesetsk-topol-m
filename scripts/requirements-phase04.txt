@@ -1,0 +1,7 @@
+colour-science==0.4.7
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+openexr==3.5.5
+pillow==13.0.0
+pyyaml==6.0.5
+scipy==1.18.1
