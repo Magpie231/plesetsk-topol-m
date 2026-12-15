@@ -2,8 +2,9 @@
 // tick (CONTRACT 3.6): live runs read the monotonic clock, the offline mode
 // sets the tick directly.
 #pragma once
+#include "audio.h"
 #include "cues.h"
-#include <QElapsedTimer>
+#include <functional>
 #include <QObject>
 #include <QPointF>
 #include <QRectF>
@@ -21,6 +22,7 @@ class Sequence : public QObject {
     Q_PROPERTY(double shockPx READ shockPx NOTIFY tickChanged)
     Q_PROPERTY(double lidAngle READ lidAngle NOTIFY tickChanged)
     Q_PROPERTY(double kelvin READ kelvin NOTIFY tickChanged)
+    Q_PROPERTY(QPointF impulse READ impulse NOTIFY tickChanged)
     Q_PROPERTY(QRectF trigger READ trigger CONSTANT)
     Q_PROPERTY(QPointF ignitionOrigin READ ignitionOrigin CONSTANT)
 public:
@@ -36,6 +38,9 @@ public:
     double shockPx() const { return m_t.value("shock_px", m_tick); }
     double lidAngle() const { return m_t.value("angle_curve", m_tick); }
     double kelvin() const;
+    // Micro-impulse: content displacement in pixels at 4K (CONTRACT 8).
+    QPointF impulse() const { return m_impulse ? m_impulse->at(m_tick) : QPointF(); }
+    void setImpulse(const ptm::Impulse *impulse) { m_impulse = impulse; }
     QRectF trigger() const { return m_t.anchors().hoverTrigger; }
     QPointF ignitionOrigin() const { return m_t.anchors().ignitionOrigin; }
     const ptm::Timeline &timeline() const { return m_t; }
@@ -44,8 +49,18 @@ public:
     bool overlayWanted() const;   // C00 <= tick < C17 while running
     bool sideWanted() const;      // C09 <= tick < C12 while running
 
+    // Called at click 2 with the click time (CLOCK_MONOTONIC, ns). Returns the
+    // time at which t = 0 starts, which may be later so that sound and image
+    // land together (CONTRACT 8). Without a hook t = 0 is the click.
+    void setCommitHook(std::function<qint64(qint64)> hook) { m_commit = std::move(hook); }
+    static qint64 nowNs();        // CLOCK_MONOTONIC
+    // Longest gap between two clock polls in the last run, a stall detector.
+    double maxPollGapMs() const { return m_maxGapNs * 1e-6; }
+    int maxPollGapTick() const { return m_maxGapTick; }
+    double lastRunSeconds() const { return m_lastRunNs * 1e-9; }
+
 public slots:
-    void start();                 // C00; ignored while a sequence is running
+    void start();                 // click 2; ignored while a sequence is running
     void setTick(int tick);       // offline mode
 
 signals:
@@ -59,6 +74,9 @@ private:
     int m_tick = 0;
     bool m_running = false;
     bool m_overlay = false, m_side = false;
-    QElapsedTimer m_clock;
+    const ptm::Impulse *m_impulse = nullptr;
+    std::function<qint64(qint64)> m_commit;
+    qint64 m_t0 = 0, m_lastPoll = 0, m_maxGapNs = 0, m_lastRunNs = 0;
+    int m_maxGapTick = 0;
     QTimer m_timer;
 };

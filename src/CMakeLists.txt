@@ -12,6 +12,8 @@ find_package(Qt6 6.7 REQUIRED COMPONENTS Core Gui GuiPrivate Qml Quick ShaderToo
 find_package(LayerShellQt REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(OpenEXR REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 qt_standard_project_setup(REQUIRES 6.7)
 
 # The canonical cue and anchor blocks live in docs/ and are parsed from there
@@ -20,6 +22,7 @@ get_filename_component(PTM_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 
 add_library(ptmcore STATIC
     app/cues.cpp app/cues.h
+    app/audio.cpp app/audio.h
     app/noise.cpp app/noise.h)
 target_link_libraries(ptmcore PUBLIC Qt6::Core Qt6::Gui yaml-cpp::yaml-cpp)
 target_compile_definitions(ptmcore PUBLIC PTM_REPO_ROOT="${PTM_REPO_ROOT}")
@@ -28,11 +31,12 @@ target_include_directories(ptmcore PUBLIC app)
 qt_add_executable(plesetsk-topol-m
     app/main.cpp
     app/sequence.cpp app/sequence.h
+    app/audioengine.cpp app/audioengine.h
     app/surfaces.cpp app/surfaces.h
     app/offline.cpp app/offline.h
     app/premultexture.cpp app/premultexture.h)
 target_link_libraries(plesetsk-topol-m PRIVATE ptmcore Qt6::Qml Qt6::Quick Qt6::GuiPrivate
-    LayerShellQt::Interface OpenEXR::OpenEXR)
+    LayerShellQt::Interface OpenEXR::OpenEXR PkgConfig::PIPEWIRE)
 
 # The QML files are plain resources: they find each other by directory.
 qt_add_resources(plesetsk-topol-m "ptm_qml"
@@ -65,5 +69,8 @@ enable_testing()
 add_executable(test_cues tests/test_cues.cpp)
 target_link_libraries(test_cues PRIVATE ptmcore)
 add_test(NAME cues COMMAND test_cues)
+add_executable(test_audio tests/test_audio.cpp)
+target_link_libraries(test_audio PRIVATE ptmcore)
+add_test(NAME audio COMMAND test_audio)
 add_test(NAME pipeline
     COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_pipeline.sh $<TARGET_FILE:plesetsk-topol-m>)

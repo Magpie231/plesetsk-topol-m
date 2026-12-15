@@ -5,7 +5,10 @@ import Ptm.Native
 
 Item {
     id: root
-    default property alias sceneContent: sceneRoot.data
+    default property alias sceneContent: content.data
+    // Micro-impulse (CONTRACT 8): moves the scene content, never the window.
+    // Pixels at 3840x2160.
+    property point impulsePx: Qt.point(0, 0)
     property real bloomK: 0
     property real veil: 0
     property int tick: 0
@@ -22,6 +25,12 @@ Item {
         layer.enabled: true
         layer.format: ShaderEffectSource.RGBA16F
         layer.smooth: true
+        Item {
+            id: content
+            width: parent.width; height: parent.height
+            x: root.impulsePx.x * root.width / 3840
+            y: root.impulsePx.y * root.height / 2160
+        }
     }
 
     Bloom {

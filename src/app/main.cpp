@@ -1,5 +1,6 @@
 // plesetsk-topol-m: standalone Qt 6 layer-shell widget (CONTRACT 7.1).
 #include "cues.h"
+#include "audioengine.h"
 #include "noise.h"
 #include "offline.h"
 #include "premultexture.h"
@@ -18,6 +19,7 @@
 #include <QTimer>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 
 Q_LOGGING_CATEGORY(lcMain, "ptm.main")
 
@@ -67,6 +69,11 @@ int main(int argc, char **argv)
         {"fire-after", "Start the sequence after this many milliseconds.", "ms"},
         {"quit-after-sequence", "Exit when the sequence has returned to idle."},
         {"probe", "Map the widget, print its surface report, and exit."},
+        {"no-audio", "Do not open a PipeWire stream."},
+        {"audio-target", "Play to this sink node instead of the default sink.", "name"},
+        {"audio-no-reconnect", "Do not move to another sink if the target disappears (tests)."},
+        {"audio-probe", "Measure and print the sink latency L_audio, then exit."},
+        {"video-latency-ms", "Display latency L_video used for A/V compensation.", "ms", "16.7"},
         {"offline", "Render frame(t) to files without mapping any surface."},
         {"tick", "Offline: 120 Hz tick since C00.", "n", "0"},
         {"size", "Offline: frame size (default: the anchors canvas).", "WxH"},
@@ -108,6 +115,24 @@ int main(int argc, char **argv)
         qCInfo(lcMain).noquote() << "dither noise:" << noise.source;
 
     Sequence seq(timeline);
+
+    // Audio stems, mix and micro-impulse. A problem here must never stop the
+    // launch (CONTRACT 8): it is reported and the sequence runs silent.
+    ptm::AudioBank bank;
+    ptm::Mix mix;
+    ptm::Impulse impulse;
+    bool haveAudio = false;
+    try {
+        bank = ptm::AudioBank::load(p.value("repo"));
+        mix = ptm::renderMix(timeline, ptm::planMix(timeline, bank));
+        impulse = ptm::Impulse::build(timeline, bank);
+        seq.setImpulse(&impulse);
+        haveAudio = true;
+        qCInfo(lcMain, "audio: %d stems, mix %.2f s, peak %.2f dBFS", int(bank.stems().size()),
+               double(mix.frames()) / ptm::kSampleRate, mix.peakDbfs());
+    } catch (const std::exception &e) {
+        qCWarning(lcMain).noquote() << "audio unavailable, running silent:" << e.what();
+    }
     QQmlEngine engine;
     RawTexture::setNoise(noise);
     qmlRegisterType<RawTexture>("Ptm.Native", 1, 0, "RawTexture");
@@ -148,6 +173,75 @@ int main(int argc, char **argv)
         return rc;
     }
 
+    // PipeWire stream. It is opened at launch to measure the sink latency
+    // L_audio, then left inactive until a sequence starts.
+    std::unique_ptr<AudioEngine> audio;
+    const double videoLatencyMs = p.value("video-latency-ms").toDouble();
+    if (haveAudio && !p.isSet("no-audio")) {
+        AudioEngine::Options ao;
+        ao.target = p.value("audio-target");
+        ao.dontReconnect = p.isSet("audio-no-reconnect");
+        audio = std::make_unique<AudioEngine>(&mix, bank.byName("a01_guard_clack"), ao);
+        if (!audio->connected()) audio.reset();
+    }
+    double launchLatencyMs = -1;
+    QTimer latencyProbe;
+    int probeTicks = 0;
+    QObject::connect(&latencyProbe, &QTimer::timeout, &app, [&] {
+        const double l = audio ? audio->latencyMs() : -1;
+        if (l < 0 && ++probeTicks < 100) return;          // up to 2 s for the sink to start
+        latencyProbe.stop();
+        launchLatencyMs = l;
+        if (l >= 0) qCInfo(lcMain, "AUDIO L_audio=%.1f ms at launch (sink latency reported by PipeWire)", l);
+        else qCWarning(lcMain, "AUDIO L_audio unknown: no sink answered within 2 s; no compensation until one does");
+        if (audio && !seq.running()) audio->setActive(false);
+        if (p.isSet("audio-probe")) {
+            std::printf("L_audio_ms=%.1f\n", l);
+            QCoreApplication::exit(l >= 0 ? 0 : 1);
+        }
+    });
+    if (audio) latencyProbe.start(20);
+    else if (p.isSet("audio-probe")) { std::printf("L_audio_ms=-1\n"); return 1; }
+
+    // Click 2. Visual t = 0 = click2 + max(0, L_audio - L_video) (CONTRACT 8),
+    // plus two terms the formula needs in practice:
+    //   - the mix's lead-in (10 ms), so the thud's attack is not cut;
+    //   - one graph cycle plus 2 ms, because audio can only be handed over at
+    //     the next cycle, up to a whole quantum after the click.
+    // The sound for t = 0 is then heard L_video after the clock reaches
+    // t = 0, together with the image.
+    seq.setCommitHook([&](qint64 click) {
+        if (!audio) {
+            qCInfo(lcMain, "SYNC silent run: t0 = click2");
+            return click;
+        }
+        audio->setActive(true);
+        double l = audio->latencyMs();
+        if (l < 0) l = launchLatencyMs;                   // the stream was idle: use the launch value
+        const double leadMs = 1e3 * double(mix.origin) / ptm::kSampleRate;
+        const double cycleMs = audio->quantumMs() + 2.0;
+        const double waitMs = std::max(0.0, std::max(0.0, l) - videoLatencyMs) + leadMs + cycleMs;
+        const qint64 t0 = click + qint64(waitMs * 1e6);
+        audio->arm(t0 + qint64(videoLatencyMs * 1e6));
+        qCInfo(lcMain, "SYNC L_audio=%.1f ms L_video=%.1f ms lead-in=%.1f ms graph cycle=%.1f ms -> visual t0 = click2 + %.1f ms",
+               l, videoLatencyMs, leadMs, cycleMs, waitMs);
+        return t0;
+    });
+    QObject::connect(&seq, &Sequence::runningChanged, &app, [&] {
+        if (seq.running()) return;
+        const double want = double(timeline.endTick()) / timeline.tickHz();
+        qCInfo(lcMain, "SEQUENCE finished: ran %.3f s (nominal %.3f s), longest clock gap %.1f ms after tick %d",
+               seq.lastRunSeconds(), want, seq.maxPollGapMs(), seq.maxPollGapTick());
+        if (audio) {
+            const AudioEngine::Stats st = audio->stats();
+            qCInfo(lcMain, "AUDIO summary: state=%s played=%.3f s of %.3f s, resyncs=%lld, first buffer placed %.2f ms from target",
+                   qPrintable(st.state), double(st.framesPlayed) / ptm::kSampleRate,
+                   double(mix.frames()) / ptm::kSampleRate, (long long)st.resyncs, double(st.firstFrameErrorNs) * 1e-6);
+            audio->disarm();
+            audio->setActive(false);
+        }
+    });
+
     SurfaceOptions opt;
     opt.heroOutput = p.isSet("hero") ? p.value("hero") : an.output;
     opt.testPattern = p.isSet("test-pattern");
@@ -157,8 +251,14 @@ int main(int argc, char **argv)
     opt.sdrTransform = p.isSet("sdr-transform");
     Surfaces surfaces(&engine, &seq, opt);
     if (!surfaces.create()) return 4;
-    if (p.isSet("fire-after"))
-        QTimer::singleShot(p.value("fire-after").toInt(), &seq, &Sequence::start);
+    if (p.isSet("fire-after")) {
+        // Stands in for the two clicks until the Phase 6 guard exists:
+        // Click 1 (guard clack) 600 ms before click 2.
+        const int ms = p.value("fire-after").toInt();
+        if (audio && ms >= 600)
+            QTimer::singleShot(ms - 600, &app, [&] { audio->setActive(true); audio->playClick(); });
+        QTimer::singleShot(ms, &seq, &Sequence::start);
+    }
     if (p.isSet("quit-after-sequence")) {
         QObject::connect(&seq, &Sequence::runningChanged, &app, [&] {
             if (!seq.running()) QTimer::singleShot(200, &app, &QCoreApplication::quit);

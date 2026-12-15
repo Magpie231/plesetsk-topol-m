@@ -21,6 +21,7 @@ struct Cue {
     int durTicks = 0;
     int tolTicks = 0;
     QString curve;                       // "smoothstep" | "linear" | ""
+    QString audio;                       // stem name, e.g. "a02_detent_thud"; empty if none
     QHash<QString, QList<Key>> envelopes; // keyed, local ticks
     QHash<QString, double> scalars;       // numeric params
 };
@@ -50,10 +51,15 @@ public:
     bool locked() const { return m_locked; }
     QStringList envelopeNames() const;
 
-    // Value of a named envelope at an integer tick. Before the first cue that
-    // carries the envelope it is 0. Inside a cue the keys are interpolated
-    // with that cue's curve; endpoints are held across gaps.
+    // Value of a named envelope at an integer tick. Inside a cue the keys are
+    // interpolated with that cue's curve; endpoints are held across gaps.
+    // Before the first cue that carries the envelope it is 0, with the two
+    // exceptions ratified in CONTRACT v1.7 (TIMELINE_CUES 4): `opacity` is 1
+    // before C01, and `occlusion` is 1 from C06 until C08 takes over.
+    // A negative tick means "before C00" (idle).
     double value(const QString &envelope, int tick) const;
+    // The same, at a fractional tick (used for sample-accurate audio gain).
+    double valueAt(const QString &envelope, double tick) const;
 
 private:
     QList<Cue> m_cues;

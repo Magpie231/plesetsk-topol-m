@@ -11,6 +11,7 @@ Item {
     Pipeline {
         anchors.fill: parent
         tick: seq.tick
+        impulsePx: seq.impulse
         encoding: root.encoding
         transformMode: 0
         bitDepth: 8
