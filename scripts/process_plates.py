@@ -328,5 +328,7 @@ if __name__ == "__main__":
         bake_curl.bake(out)
         bake_lut.bake(out, args.frames)
         bake_sixway.bake(out, args.study)
-        if not verify(out / "MANIFEST.json", out, raw=args.raw_dir, complete=True):
+        # Keep QA sheets and reports outside the production manifest directory.
+        qa = ROOT / "qa/phase04" if out.resolve() == ROOT / "assets/processed" else out
+        if not verify(out / "MANIFEST.json", qa, raw=args.raw_dir, complete=True):
             raise SystemExit(1)
