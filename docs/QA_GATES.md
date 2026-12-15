@@ -1,6 +1,6 @@
 # QA_GATES — Pass/Fail Sign-off, Phases 1–10
 
-> **Status:** v1.9, Phases 1–3 signed off · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
+> **Status:** v1.10, Phases 1–3 signed off · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
 > Owners, auditors and dependencies are listed in CONTRACT §6.
 
 ## How a gate works
@@ -218,9 +218,10 @@ Pass:
 - [ ] The trigger behaves per CONTRACT §7.2: 200 ms hover fade-in; Click 1 opens the guard with
       a projective hinge and motion blur; Click 2 commits C00; the guard auto-closes 2.0 s after
       hover exit; clicks during a launch are ignored.
-- [ ] The lid swing follows the Phase 1 angle curve within ±2° per tick. It stops at ~125°.
-      The P03 → P05 → P04 transition at edge-on shows no pop (no frame-to-frame luminance jump
-      > 5 % across the switch).
+- [ ] The lid swing follows the Phase 1 angle curve within ±2° per tick. It stops at `142.3°`
+      (peak `143.5°`). The `P03 → P05 → P04` transition at edge-on shows no pop: the plate-swap
+      discontinuity (second difference across the swap, v1.10 D-1) is ≤ 5 % on both opening and
+      `C16` closing.
 - [ ] Mortar ejection follows the Phase 1 velocity. The C06 shockwave ring is ≤ 6 px and lives
       ≤ 0.5 s.
 - [ ] Sabot strips: the locked count; ballistic arcs with gravity × `px_per_m` and quadratic

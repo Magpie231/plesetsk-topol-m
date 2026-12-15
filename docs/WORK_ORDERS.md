@@ -1,6 +1,6 @@
 # WORK_ORDERS — Lead Dispatch Board
 
-> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.9
+> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.10
 > **Authority:** This file is the canonical work-order queue on `main`. Only the Lead edits this file and flips statuses (`OPEN` → `IN_REVIEW` → `DONE`).
 
 ## How Agents Scan for Work Orders
@@ -31,8 +31,10 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-009B](#wo-009b) | **Fable** | 3 (Delta Audit) | **DONE** | `phase03/audit` | WO-005B | Delta re-audit of `71eadfa` (`8496440`) — PASS, merged & Phase 3 signed off in v1.9 |
 | [WO-010](#wo-010) | **Fable** | 9 (Prep) | **DONE** | `phase09/audio-and-capture` | Phase 2 | PipeWire audio engine (`a01`–`a06`, `L_audio` sync, micro-impulse), `D-4` defaults, `tools/qa-capture.sh` merged to `main` (`5270e87`; `D-1`–`D-6` ratified in v1.9) |
 | [WO-011](#wo-011) | **Astra 6.3** | 4 (Prep) | **DONE** | `phase04/processor-and-sixway` | WO-005B | `process_plates.py`, `export_plate_aovs.py`, `bake_sixway.py`, `verify_pbr.py` G.4 light-sweep merged to `main` (`3696ef9`, 25/25 unit tests pass) |
-| [WO-012](#wo-012) | **Astra 6.3** | 4 (Final, **P1**) | **OPEN** | `phase04/processed-assets` | Phase 3 | Execute full deterministic Phase 4 production bake into `assets/processed/` + `qa/phase04/VERIFY.md` & `REPORT.md` |
-| [WO-013](#wo-013) | **Fable** | 5–7 (Prep, **P1**) | **OPEN** | `phase05/scene-and-shaders` | v1.9, WO-011 | Contract v1.9 `D-4`/`D-5` zero-stall surface pre-creation, Phase 4 manifest loader, dormant vignette/micro-life, Phase 6 trigger/lid/sabots & Phase 7 PBR/6-way `.qsb` shaders |
+| [WO-012](#wo-012) | **Astra 6.3** | 4 (Final) | **IN_REVIEW** | `phase04/processed-assets` | Phase 3 | Full deterministic Phase 4 bake delivered (`13e1888`: 137 products + 22 sidecars byte-identical, 0 G.2/G.4 failures) — awaiting Fable audit (`WO-014`) |
+| [WO-013](#wo-013) | **Fable** | 5–8 (Prep) | **DONE** | `phase05/scene-and-shaders` | v1.9, WO-011 | Merged to `main` (`ebcdc21`: 0 `D-5` stalls, 13 `.qsb` shaders, 4/4 `ctest`, G.5 readback & ΔE00 `0.014` idle match pass; `D-1`–`D-6` ratified in v1.10) |
+| [WO-014](#wo-014) | **Fable** | 4 (Audit, **P1**) | **OPEN** | `phase04/audit` | WO-012 | Independent Phase 4 audit (`qa/phase04/AUDIT.md`) of `origin/phase04/processed-assets` (`13e1888`) |
+| [WO-015](#wo-015) | **Astra 6.3** | 2A Delta Audit + 5–10 QA Prep (**P1**) | **OPEN** | `phase02/audio-delta-audit` | `8229893` | Audit v1.9 Plesetsk-sampled audio remaster (`qa/phase02/AUDIT.md`) + build automated G.3/G.7/G.10/Phase 10 runtime gate auditor (`scripts/audit_runtime_gates.py`) |
 
 ---
 
@@ -385,10 +387,10 @@ Confirm `git status` shows **zero files under `assets/processed/`** on this prep
 ---
 
 ## WO-012
-- **Assignee:** **Astra 6.3** (**Priority 1**)
-- **Auditor:** **Fable** (Phase 4 independent audit once pushed)
+- **Assignee:** **Astra 6.3**
+- **Auditor:** **Fable** (`WO-014`)
 - **Phase:** Phase 4 — Final Production Bake (`assets/processed/`, `qa/phase04/VERIFY.md`, `qa/phase04/REPORT.md`)
-- **Status:** `OPEN`
+- **Status:** `IN_REVIEW` (`13e1888` on `phase04/processed-assets` — 137 products + 22 sidecars byte-identical across repeat bakes, 0 G.2/G.4 failures, 14/14 baker + 11/11 pipeline tests pass; awaiting Fable independent audit under `WO-014`)
 - **Base / Branch:** `main` (Contract v1.9, Phase 3 signed off) → `phase04/processed-assets`
 - **Allowed Paths:** `assets/processed/`, `qa/phase04/REPORT.md`, `qa/phase04/VERIFY.md` (and `scripts/` only if a minimal bugfix is discovered during the production bake)
 - **Governing Specs:** `CONTRACT.md` §1.3, §2.1, §3.1, §3.2, §4.1–§4.5, §5.2, §9.1–§9.2 (v1.9); `QA_GATES.md` G.1, G.2, G.4, G.5, Phase 4
@@ -411,9 +413,9 @@ Phases 1, 2, and 3 are now **signed off and merged on `main`**, and your `WO-011
 ---
 
 ## WO-013
-- **Assignee:** **Fable** (**Priority 1** parallel track while Astra bakes `WO-012`)
-- **Phase:** Phase 5–7 Runtime Engine & Shader Prep (Contract v1.9 `D-4`/`D-5` + Processed Texture Contract)
-- **Status:** `OPEN`
+- **Assignee:** **Fable**
+- **Phase:** Phase 5–8 Runtime Engine & Shader Prep (Contract v1.9 `D-4`/`D-5` + Processed Texture Contract)
+- **Status:** `DONE` (`ebcdc21` merged to `main` — 13 `.qsb` shaders, 4/4 `ctest`, 12/12 `check-cues.py`, 23/23 `check-audio.py`, 3/3 zero-stall `D-5` runs max 3.1 ms, G.5 GPU readback & ΔE00 `0.014` idle match pass; findings `D-1`–`D-6` ratified in Contract v1.10)
 - **Base / Branch:** `main` (Contract v1.9) → `phase05/scene-and-shaders`
 - **Allowed Paths:** `src/`, `tools/`, `qa/phase05/PREP_SHADERS.md` (do **NOT** touch `docs/`, `scripts/`, or `assets/`; prep notes only — Phase 5 sign-off will follow Phase 4 sign-off per CONTRACT §9.3)
 - **Governing Specs:** `CONTRACT.md` §1.1–§1.3, §2.1–§2.3, §3.1–§3.6, §4.1, §5.1–§5.4, §7.1–§7.4, §8 (v1.9); `TIMELINE_CUES.md` §4 (v1.9); `scripts/phase04.md` (Texture Contract); `QA_GATES.md` Phases 5–8, G.3–G.9
@@ -443,3 +445,58 @@ While Astra runs the final Phase 4 production bake (`WO-012`), `scripts/phase04.
 - Clean Ninja build (0 warnings/errors), all `ctest` unit tests passing, `tools/check-cues.py` passing, `tools/check-audio.py` passing (now reading `C16.params` from `TIMELINE_CUES.md`), `D-5` test proving **0 GUI-thread stalls > 8.33 ms at `C00` and `C09`**, and G.9 Ban List grep clean (`0` hits).
 - Optional smoke test: you may locally run Astra's `scripts/process_plates.py --all --out-dir /tmp/fable_p4_preview` to verify live loading against real Phase 4 textures, keeping `assets/` untouched in git.
 - Record verification outputs in `qa/phase05/PREP_SHADERS.md`, commit (`src/`, `tools/`, `qa/phase05/PREP_SHADERS.md` only), and push `phase05/scene-and-shaders` to `origin`.
+
+---
+
+## WO-014
+- **Assignee:** **Fable** (Independent Auditor, **Priority 1**)
+- **Phase:** Phase 4 — Independent Audit (`qa/phase04/AUDIT.md`)
+- **Status:** `OPEN`
+- **Base / Branch:** `main` (Contract v1.10) → `phase04/audit`
+- **Allowed Paths:** `qa/phase04/AUDIT.md` (append-only; do **NOT** modify `assets/processed/`, `scripts/`, `docs/`, or `qa/phase04/REPORT.md`)
+- **Audited Commit:** `origin/phase04/processed-assets` @ `13e1888` (base `95ea256`, Contract v1.9)
+- **Governing Specs:** `CONTRACT.md` §1.3, §2.1, §3.1, §3.2, §4.1–§4.5, §5.2, §9.1–§9.2; `QA_GATES.md` Phase 4, G.1, G.2, G.4, G.5, G.9
+
+### Independent Audit Tasks
+1. Inspect `origin/phase04/processed-assets` (`13e1888`):
+   - Confirm G.1 strict ownership (`95ea256..13e1888` touches only `assets/processed/`, `qa/phase04/`, and `scripts/process_plates.py`), zero unmanifested files in `assets/processed/`, zero gitignored `qa/phase04/contact/` PNGs committed, and zero `K00_master_key_art` leakage.
+   - Independently run `scripts/verify_assets.py --complete --manifest assets/processed/MANIFEST.json --out-dir /tmp/fable_p4_audit` — confirm exit 0, 0 halo components ≥ 4 px across all 4 backgrounds (`#000000`, `#555555`, `#FFFFFF`, `#FF8800`), 0 tiling seam failures, premultiplication validity PASS, and G.4 directional light-sweep PASS across all 16 PBR stacks.
+   - Independently re-run `scripts/test_phase04_bakers.py -v` (with `refs/frames` linked, 0 skips) and `scripts/test_phase04_pipeline.py -v`.
+   - Independently reproduce the bake into a scratch directory (`/tmp/fable_p4_repro`) via `scripts/process_plates.py --all --out-dir /tmp/fable_p4_repro` and run `scripts/test_phase04_pipeline.py --compare assets/processed /tmp/fable_p4_repro -v` to confirm byte-identical reproducibility across all 137 products, 22 sidecars, and manifest.
+2. Independent spot-checks & runtime smoke check:
+   - Verify wet film (`matid == 1`, roughness `0.08–0.18`) vs. dry concrete (`matid == 2`, roughness `0.55–0.85`) separation and no mixed IDs; verify `P06` portrait orientation (`2160×3840`), `upscale_factor == 1.0`, `thermal_lut` clipped-pixel exclusion (`R01` 100% clipped excluded) & `peak_linear > 1.0`, `bluenoise_256` low-to-high FFT power ratio `< 0.1`, and SIL OFL 1.1 Noto font hashes + crisp native-4K `ПУСК` & `04` stencil visual inspection.
+   - Run your `main` runtime binary (`--assets <checkout>/assets/processed --self-check` and `--idle-match`) against the committed Phase 4 products to confirm G.5 GPU readback and idle match (`ΔE2000 ≤ 2`) pass directly on `13e1888`, and verify rig-constant parity (`WO-013` D-3) against `scripts/render_raw_plates_blender.py`.
+3. Write `qa/phase04/AUDIT.md` with independent command outputs, explicit Pass/Fail verdicts for every Phase 4 gate item, any findings, and your Auditor sign-off citing `13e1888`. Commit and push `phase04/audit` to `origin`.
+
+---
+
+## WO-015
+- **Assignee:** **Astra 6.3** (Independent Auditor + QA Tooling, **Priority 1**)
+- **Phase:** Phase 2A Reference-Sampled Audio Delta Audit + Phase 5–10 Automated Audit Suite
+- **Status:** `OPEN`
+- **Base / Branch:** `main` (`8229893`+, Contract v1.10) → `phase02/audio-delta-audit`
+- **Allowed Paths:** `qa/phase02/AUDIT.md` (append-only), `scripts/` (do **NOT** touch `assets/`, `docs/`, `src/`, or `tools/`)
+- **Audited Commit:** `origin/main` @ `8229893` (Lead's v1.9 reference-sampled remaster of `a03`–`a06` from `refs/aLLJIVimP7M.mkv`)
+- **Governing Specs:** `CONTRACT.md` §1.3, §3.3, §5.2, §6, §8, §9.2 (v1.10); `QA_GATES.md` Phase 2, G.1, G.3, G.7, G.10, Phase 10
+
+### Part 1 — Independent Phase 2A Audio Remaster Delta Audit (`qa/phase02/AUDIT.md`)
+1. Independently audit `assets/audio/` on `origin/main` (`8229893`), where launch stems `a03`–`a06` were remastered directly from `refs/aLLJIVimP7M.mkv` (48 kHz stereo) while keeping `a01`/`a02` UI switch foley:
+   - Re-run `scripts/verify_assets.py --audit-phase2 --manifest assets/audio/MANIFEST.json --trial-sum <freshly reconstructed cue-aligned mix>` (reconstructing the trial mix independently from `assets/audio/a01`–`a06`, `MANIFEST.json`, and `TIMELINE_CUES.md` including `C16.params` `audio_gain_db: -2.0`, `audio_fade_ms: 50`).
+   - Verify 48 kHz 24-bit stereo `pcm_s24le`, SHA-256 digests, `ffmpeg ebur128` LUFS & dBTP (summed trial mix `≤ −1.0 dBTP`), zero DC offset, last-50-ms tail `< −60 dBFS`, and exact `transient_sample` onsets (`a01`/`a02`/`a04`/`a05` = `480`).
+   - Verify Ban #6 compliance (offline mastered WAVs only; zero `refs/` or decoder references in `src/`).
+   - Append a concise Phase 2A Remaster Delta Verdict & updated Auditor sign-off citing `8229893` to `qa/phase02/AUDIT.md`.
+
+### Part 2 — Reusable Phase 5–10 Automated Audit Suite (`scripts/audit_runtime_gates.py` + `scripts/test_audit_runtime_gates.py`)
+While Fable audits Phase 4 (`WO-014`) and prepares Phases 5–10 sign-offs, build and unit-test the automated audit harness you will run as Auditor for Phases 5–10:
+1. **G.3 Banding Checker (`--check-g3`):** Given an 8-bit/10-bit output capture PNG and named gradient masks (vignette, sky, smoke dissipation, spill falloff), compute the 9×9 constant-code-value block ratio (excluding code 0 and max), assert `< 0.5 %`, and write `+3 EV` boosted inspection crops to `--out-dir`.
+2. **G.7 HDR / Bloom / Fog Checker (`--check-g7`):**
+   - Given a linear FP16/EXR pre-tonemap frame + post-bloom frame, assert HDR core & wet-puddle peaks `> 1.0` linear and total linear luminance ratio `Σ after / Σ before ∈ [0.98, 1.02]`.
+   - Given fog-off vs. fog-on mast/treeline crops, assert edge-contrast retention `≥ 85 %`.
+3. **G.10 & Phase 10 Capture Analyzer (`--check-phase10`):**
+   - Parse `tools/qa-capture.sh`'s `.frames.csv` sidecar (per Contract v1.9 D-6) and fail on any frame interval `> 1.5 × 8.33 ms` (`12.5 ms`), cross-checking against an optional `QSG_RENDER_TIMING` log.
+   - Measure cue onset alignment (`±1 tick` = `±8.33 ms` for audio cues `C00`, `C02`, `C06`, `C09`, `C10`, `C16`) and integrate `scripts/phase01_look.py` ΔE2000 colour checks (`≤ 6`) on SDR capture frames against `refs/frames/`.
+4. **Unit Tests (`scripts/test_audit_runtime_gates.py`):** Positive and negative synthetic fixtures for G.3 (clean blue-noise dithered gradient vs. 8-bit banded gradient), G.7 (energy-conserving vs. additive bloom; crisp vs. washed-out fog), and Phase 10 `.frames.csv` (clean 120 Hz vs. injected dropped frame).
+
+### Verification & Handoff
+- Run `scripts/test_audit_runtime_gates.py -v` and `scripts/verify_assets.py --audit-phase2`.
+- Confirm only `qa/phase02/AUDIT.md` and `scripts/` are modified, commit, and push `phase02/audio-delta-audit` to `origin`.
