@@ -24,6 +24,7 @@ add_library(ptmcore STATIC
     app/cues.cpp app/cues.h
     app/audio.cpp app/audio.h
     app/scene.cpp app/scene.h
+    app/assets.cpp app/assets.h
     app/noise.cpp app/noise.h)
 target_link_libraries(ptmcore PUBLIC Qt6::Core Qt6::Gui yaml-cpp::yaml-cpp)
 target_compile_definitions(ptmcore PUBLIC PTM_REPO_ROOT="${PTM_REPO_ROOT}")
@@ -32,6 +33,8 @@ target_include_directories(ptmcore PUBLIC app)
 qt_add_executable(plesetsk-topol-m
     app/main.cpp
     app/sequence.cpp app/sequence.h
+    app/scenebridge.cpp app/scenebridge.h
+    app/selfcheck.cpp app/selfcheck.h
     app/audioengine.cpp app/audioengine.h
     app/surfaces.cpp app/surfaces.h
     app/offline.cpp app/offline.h
@@ -50,21 +53,43 @@ qt_add_resources(plesetsk-topol-m "ptm_qml"
         qml/OverlaySurface.qml
         qml/SideSurface.qml
         qml/OfflineFrame.qml
+        qml/BaseScene.qml
+        qml/FxScene.qml
+        qml/PlateSprite.qml
         qml/RoundTrip.qml)
 
 # GLSL 440 sources are compiled to .qsb at build time and embedded, so nothing
-# is compiled at first launch (CONTRACT 5.1).
+# is compiled at first launch (CONTRACT 5.1). A line `//#include "name.glsl"`
+# is replaced by shaders/lib/name.glsl before compilation.
+set(PTM_SHADERS test_scene bloom_down bloom_up output side_flash passthrough
+    pad shadow apron sprite fireball smoke spill)
+set(PTM_SHADER_FILES)
+set(PTM_SHADER_OUTPUTS)
+file(GLOB PTM_SHADER_LIBS CONFIGURE_DEPENDS shaders/lib/*.glsl)
+foreach(name IN LISTS PTM_SHADERS)
+    set(src "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${name}.frag")
+    set(dst "${CMAKE_CURRENT_BINARY_DIR}/shaders_expanded/${name}.frag")
+    file(READ "${src}" text)
+    foreach(lib IN LISTS PTM_SHADER_LIBS)
+        get_filename_component(libname "${lib}" NAME)
+        string(FIND "${text}" "//#include \"${libname}\"" at)
+        if(NOT at EQUAL -1)
+            file(READ "${lib}" libtext)
+            string(REPLACE "//#include \"${libname}\"" "${libtext}" text "${text}")
+        endif()
+    endforeach()
+    file(CONFIGURE OUTPUT "${dst}" CONTENT "${text}" @ONLY)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${src}")
+    list(APPEND PTM_SHADER_FILES "${dst}")
+    list(APPEND PTM_SHADER_OUTPUTS "shaders/${name}.frag.qsb")
+endforeach()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PTM_SHADER_LIBS})
 qt_add_shaders(plesetsk-topol-m "ptm_shaders"
     PREFIX "/"
     GLSL "150"
     NOHLSL NOMSL
-    FILES
-        shaders/test_scene.frag
-        shaders/bloom_down.frag
-        shaders/bloom_up.frag
-        shaders/output.frag
-        shaders/side_flash.frag
-        shaders/passthrough.frag)
+    FILES ${PTM_SHADER_FILES}
+    OUTPUTS ${PTM_SHADER_OUTPUTS})
 
 enable_testing()
 add_executable(test_cues tests/test_cues.cpp)

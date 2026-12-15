@@ -6,7 +6,9 @@
 //
 //   RawTexture { source: "/abs/path.png" }      premultiplied RGBA asset
 //   RawTexture { source: "builtin:noise" }      256x256 dither noise
+//   RawTexture { source: "asset:pad.albedo" }   a packed texture from ptm::Assets
 #pragma once
+#include "assets.h"
 #include "noise.h"
 #include <QImage>
 #include <QQuickItem>
@@ -27,6 +29,7 @@ public:
     QSGTextureProvider *textureProvider() const override;
 
     static void setNoise(const ptm::DitherNoise &noise);
+    static void setAssets(const ptm::Assets *assets);   // must outlive every RawTexture
     // Premultiplied pixels, either RGBA32FPx4 (16-bit sources) or RGBA8888.
     static QImage loadPremultiplied(const QString &path);
     static QImage widen(const QImage &rgba64);

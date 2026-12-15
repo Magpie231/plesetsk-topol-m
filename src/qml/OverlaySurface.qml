@@ -26,6 +26,7 @@ Item {
         keepBloom: true
         bloomK: root.live ? seq.bloomK : 0
         veil: root.live ? seq.veil : 0
+        Loader { anchors.fill: parent; active: scene.ready && !root.testPattern; source: "FxScene.qml" }
         TestScene {
             anchors.fill: parent
             visible: root.testPattern

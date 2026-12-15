@@ -1,0 +1,250 @@
+#include "selfcheck.h"
+#include "offline.h"
+#include <QFile>
+#include <QJsonArray>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+namespace selfcheck {
+namespace {
+
+// The file's own values, read without the asset loader.
+QImage fileOf(const ptm::Assets &assets, const QString &id)
+{
+    return QImage(assets.dir() + "/" + assets.entry(id).value("file").toString());
+}
+
+void toLab(const float *rgb, double lab[3])
+{
+    // Linear Rec.709 -> XYZ (D65) -> CIELAB.
+    const double r = std::max(0.0f, rgb[0]), g = std::max(0.0f, rgb[1]), b = std::max(0.0f, rgb[2]);
+    const double x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047;
+    const double y = 0.2126729 * r + 0.7151522 * g + 0.0721750 * b;
+    const double z = (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883;
+    const auto f = [](double t) { return t > 216.0 / 24389.0 ? std::cbrt(t) : (24389.0 / 27.0 * t + 16.0) / 116.0; };
+    lab[0] = 116.0 * f(y) - 16.0;
+    lab[1] = 500.0 * (f(x) - f(y));
+    lab[2] = 200.0 * (f(y) - f(z));
+}
+
+} // namespace
+
+double deltaE2000(const double l1[3], const double l2[3])
+{
+    const double pi = 3.14159265358979323846, rad = pi / 180.0;
+    const double c1 = std::hypot(l1[1], l1[2]), c2 = std::hypot(l2[1], l2[2]);
+    const double cm = 0.5 * (c1 + c2), cm7 = std::pow(cm, 7.0);
+    const double g = 0.5 * (1.0 - std::sqrt(cm7 / (cm7 + 6103515625.0)));
+    const double a1 = (1.0 + g) * l1[1], a2 = (1.0 + g) * l2[1];
+    const double cp1 = std::hypot(a1, l1[2]), cp2 = std::hypot(a2, l2[2]);
+    const auto hue = [&](double a, double b) {
+        if (a == 0 && b == 0) return 0.0;
+        const double h = std::atan2(b, a) / rad;
+        return h < 0 ? h + 360.0 : h;
+    };
+    const double h1 = hue(a1, l1[2]), h2 = hue(a2, l2[2]);
+    const double dL = l2[0] - l1[0], dC = cp2 - cp1;
+    double dh = 0;
+    if (cp1 * cp2 != 0) {
+        dh = h2 - h1;
+        if (dh > 180) dh -= 360;
+        else if (dh < -180) dh += 360;
+    }
+    const double dH = 2.0 * std::sqrt(cp1 * cp2) * std::sin(0.5 * dh * rad);
+    const double lm = 0.5 * (l1[0] + l2[0]), cpm = 0.5 * (cp1 + cp2);
+    double hm = h1 + h2;
+    if (cp1 * cp2 != 0) {
+        if (std::fabs(h1 - h2) <= 180) hm *= 0.5;
+        else hm = hm < 360 ? 0.5 * (hm + 360) : 0.5 * (hm - 360);
+    }
+    const double t = 1 - 0.17 * std::cos((hm - 30) * rad) + 0.24 * std::cos(2 * hm * rad)
+                     + 0.32 * std::cos((3 * hm + 6) * rad) - 0.20 * std::cos((4 * hm - 63) * rad);
+    const double dTheta = 30 * std::exp(-std::pow((hm - 275) / 25, 2.0));
+    const double cpm7 = std::pow(cpm, 7.0);
+    const double rc = 2 * std::sqrt(cpm7 / (cpm7 + 6103515625.0));
+    const double sl = 1 + 0.015 * (lm - 50) * (lm - 50) / std::sqrt(20 + (lm - 50) * (lm - 50));
+    const double sc = 1 + 0.045 * cpm, sh = 1 + 0.015 * cpm * t;
+    const double rt = -std::sin(2 * dTheta * rad) * rc;
+    return std::sqrt(std::pow(dL / sl, 2.0) + std::pow(dC / sc, 2.0) + std::pow(dH / sh, 2.0) + rt * (dC / sc) * (dH / sh));
+}
+
+int textures(QQmlEngine *engine, const ptm::Assets &assets)
+{
+    int rc = 0;
+    // ---- (a) premultiplied edge texel, (c) 16-bit precision: one sprite, every texel ----
+    const QString name = "lid_closed";
+    const ptm::PlateInfo info = assets.plate(name);
+    const QImage file = fileOf(assets, info.source + "_albedo");
+    if (file.isNull() || file.format() != QImage::Format_RGBA64) {
+        std::printf("G.5 FAIL cannot read %s_albedo independently\n", qPrintable(info.source));
+        return 1;
+    }
+    QPoint edge(-1, -1);
+    for (int y = info.box.top(); y <= info.box.bottom() && edge.x() < 0; ++y) {
+        const auto *l = reinterpret_cast<const quint16 *>(file.constScanLine(y));
+        for (int x = info.box.left(); x <= info.box.right(); ++x) {
+            const quint16 a = l[x * 4 + 3];
+            if (a > 20000 && a < 45000 && l[x * 4] > 256) { edge = QPoint(x, y); break; }
+        }
+    }
+    for (auto precision : {OfflineRenderer::Float, OfflineRenderer::Half}) {
+        const bool isFloat = precision == OfflineRenderer::Float;
+        OfflineRenderer r(engine, QUrl("qrc:/qml/RoundTrip.qml"), info.box.size(), precision,
+                          {{"testImage", "asset:" + name + ".albedo"}});
+        if (!r.ok()) return 3;
+        const FloatFrame f = r.render();
+        if (!f.valid()) return 3;
+        double maxErr = 0;
+        for (int y = 0; y < info.box.height(); ++y) {
+            const auto *l = reinterpret_cast<const quint16 *>(file.constScanLine(info.box.y() + y)) + size_t(info.box.x()) * 4;
+            const float *g = f.rgba.data() + size_t(y) * info.box.width() * 4;
+            for (int i = 0; i < info.box.width() * 4; ++i) maxErr = std::max(maxErr, std::fabs(double(g[i]) * 65535.0 - l[i]));
+        }
+        const double limit = isFloat ? 0.5 : 32.5;
+        std::printf("G.5(c) %s_albedo %dx%d through %s: max error %.4f LSB16 over every texel (limit %.1f) %s\n",
+                    qPrintable(info.source), info.box.width(), info.box.height(), isFloat ? "RGBA32F" : "RGBA16F", maxErr,
+                    limit, maxErr <= limit ? "PASS" : "FAIL");
+        if (maxErr > limit) rc = 1;
+        if (edge.x() >= 0) {
+            const auto *l = reinterpret_cast<const quint16 *>(file.constScanLine(edge.y())) + size_t(edge.x()) * 4;
+            const float *g = f.rgba.data()
+                             + (size_t(edge.y() - info.box.y()) * info.box.width() + (edge.x() - info.box.x())) * 4;
+            double e = 0;
+            for (int i = 0; i < 4; ++i) e = std::max(e, std::fabs(double(g[i]) * 65535.0 - l[i]));
+            const double lim = isFloat ? 1.0 : 32.5;
+            std::printf("G.5(a) edge texel (%d,%d) file=[%u %u %u %u] gpu %s=[%.2f %.2f %.2f %.2f] error %.3f LSB16 (limit %.1f) %s\n",
+                        edge.x(), edge.y(), l[0], l[1], l[2], l[3], isFloat ? "RGBA32F" : "RGBA16F", g[0] * 65535.0,
+                        g[1] * 65535.0, g[2] * 65535.0, g[3] * 65535.0, e, lim, e <= lim ? "PASS" : "FAIL");
+            if (e > lim) rc = 1;
+        } else if (isFloat) {
+            std::printf("G.5(a) FAIL no partially covered texel found in %s_albedo\n", qPrintable(info.source));
+            rc = 1;
+        }
+    }
+
+    // ---- (b) three thermal LUT entries: GPU texture value x peak_linear against the file ----
+    {
+        const QImage lut = fileOf(assets, "thermal_lut");
+        OfflineRenderer r(engine, QUrl("qrc:/qml/RoundTrip.qml"), lut.size(), OfflineRenderer::Float, {{"testImage", "asset:lut"}});
+        if (!r.ok()) return 3;
+        const FloatFrame f = r.render();
+        if (!f.valid() || lut.isNull()) return 3;
+        const QImage wide = lut.convertToFormat(QImage::Format_RGBX64);
+        const auto *l = reinterpret_cast<const quint16 *>(wide.constScanLine(0));
+        for (int x : {0, lut.width() / 3, lut.width() - 1}) {
+            double worst = 0, want[3], got[3];
+            for (int c = 0; c < 3; ++c) {
+                want[c] = double(l[x * 4 + c]) / 65535.0 * assets.lutPeak();
+                got[c] = double(f.rgba[size_t(x) * 4 + c]) * assets.lutPeak();
+                worst = std::max(worst, std::fabs(got[c] - want[c]) / std::max(want[c], 1e-6));
+            }
+            std::printf("G.5(b) thermal LUT entry %4d: file x peak=[%.5f %.5f %.5f] gpu=[%.5f %.5f %.5f] relative error %.2e (limit 1e-3) %s\n",
+                        x, want[0], want[1], want[2], got[0], got[1], got[2], worst, worst <= 1e-3 ? "PASS" : "FAIL");
+            if (worst > 1e-3) rc = 1;
+        }
+    }
+
+    // ---- Upscale factors, from the manifest ----
+    double maxUp = 0;
+    QString worstId;
+    int n = 0;
+    for (const QString &plate : ptm::Assets::spriteNames() + QStringList{"sky", "pad"}) {
+        const QJsonObject e = assets.entry(ptm::Assets::sourceOf(plate) + "_albedo");
+        const double u = e.value("upscale_factor").toDouble();
+        ++n;
+        if (u > maxUp) { maxUp = u; worstId = e.value("id").toString(); }
+    }
+    std::printf("G.5 upscale factors: %d plates, largest %.3f (%s), limit 2.0 %s\n", n, maxUp, qPrintable(worstId),
+                maxUp <= 2.0 ? "PASS" : "FAIL");
+    if (maxUp > 2.0) rc = 1;
+    std::printf(rc ? "G.5 self-check FAILED\n" : "OK G.5 self-check\n");
+    return rc;
+}
+
+int idleMatch(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq)
+{
+    if (!assets.has("dormant.albedo")) {
+        std::printf("idle match FAIL: P01_pad_dormant was not loaded\n");
+        return 1;
+    }
+    seq->setTick(0);
+    const QImage ref = assets.image("dormant.albedo"), sky = assets.image("sky.albedo");
+    OfflineRenderer r(engine, QUrl("qrc:/qml/OfflineFrame.qml"), ref.size(), OfflineRenderer::Half, {{"fx", false}});
+    if (!r.ok()) return 3;
+    r.setProperty("encoding", 2);
+    const FloatFrame f = r.render();
+    if (!f.valid()) return 3;
+    // Overlap region: where P01 has coverage. Elsewhere both show the same sky plate.
+    std::vector<float> de;
+    de.reserve(size_t(ref.width()) * ref.height());
+    double sum = 0;
+    for (int y = 0; y < ref.height(); ++y) {
+        const auto *p = reinterpret_cast<const float *>(ref.constScanLine(y));
+        const auto *s = reinterpret_cast<const float *>(sky.constScanLine(y));
+        const float *g = f.rgba.data() + size_t(y) * ref.width() * 4;
+        for (int x = 0; x < ref.width(); ++x) {
+            const float a = p[x * 4 + 3];
+            if (a <= 0.0f) continue;
+            float want[3];
+            for (int c = 0; c < 3; ++c) want[c] = p[x * 4 + c] + s[x * 4 + c] * (1.0f - a);
+            double l1[3], l2[3];
+            toLab(want, l1);
+            toLab(g + x * 4, l2);
+            const double d = deltaE2000(l1, l2);
+            de.push_back(float(d));
+            sum += d;
+        }
+    }
+    if (de.empty()) return 1;
+    const double mean = sum / double(de.size());
+    const size_t k = size_t(double(de.size() - 1) * 0.99);
+    std::nth_element(de.begin(), de.begin() + k, de.end());
+    const double p99 = de[k];
+    const double worst = *std::max_element(de.begin(), de.end());
+    const bool pass = mean <= 2.0 && p99 <= 5.0;
+    std::printf("idle match: P02 + P03 (closed), relighting off, against P01_pad_dormant over %zu pixels: "
+                "mean dE2000 %.3f (limit 2), 99th percentile %.3f (limit 5), worst %.3f %s\n",
+                de.size(), mean, p99, worst, pass ? "PASS" : "FAIL");
+    return pass ? 0 : 1;
+}
+
+int lidBlend(QQmlEngine *engine, Sequence *seq, int fromTick, int toTick)
+{
+    const ptm::Anchors &a = seq->timeline().anchors();
+    OfflineRenderer r(engine, QUrl("qrc:/qml/OfflineFrame.qml"), QSize(a.widthPx / 2, a.heightPx / 2), OfflineRenderer::Half,
+                      {{"fx", false}, {"only", "lid"}});
+    if (!r.ok()) return 3;
+    r.setProperty("encoding", 2);
+    std::vector<double> lum;
+    for (int t = fromTick; t <= toTick; ++t) {
+        seq->setTick(t);
+        const FloatFrame f = r.render();
+        if (!f.valid()) return 3;
+        lum.push_back(f.luminanceSum());
+    }
+    // Two figures. "step" is the plain tick-to-tick change, which includes
+    // the lid's real change of projected area as it swings. "pop" is the
+    // departure from a smooth course (second difference): what a plate swap
+    // that does not match would show as.
+    double step = 0, pop = 0, peak = 0;
+    int stepAt = fromTick, popAt = fromTick;
+    for (double v : lum) peak = std::max(peak, v);
+    const double floor = 0.02 * peak;
+    for (size_t i = 1; i < lum.size(); ++i) {
+        const double d = std::fabs(lum[i] - lum[i - 1]) / std::max(std::max(lum[i], lum[i - 1]), floor);
+        if (d > step) { step = d; stepAt = fromTick + int(i); }
+        if (i + 1 < lum.size()) {
+            const double c = std::fabs(lum[i + 1] - 2 * lum[i] + lum[i - 1]) / std::max(lum[i], floor);
+            if (c > pop) { pop = c; popAt = fromTick + int(i); }
+        }
+    }
+    const bool pass = pop <= 0.05;
+    std::printf("lid blend: ticks %d..%d, lid plates only: largest pop (second difference) %.2f %% at tick %d (limit 5 %%) %s; "
+                "largest plain tick-to-tick change %.2f %% at tick %d (includes the change of projected area)\n",
+                fromTick, toTick, pop * 100.0, popAt, pass ? "PASS" : "FAIL", step * 100.0, stepAt);
+    return pass ? 0 : 1;
+}
+
+} // namespace selfcheck

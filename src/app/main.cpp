@@ -4,10 +4,13 @@
 #include "noise.h"
 #include "offline.h"
 #include "premultexture.h"
+#include "scenebridge.h"
+#include "selfcheck.h"
 #include "sequence.h"
 #include "surfaces.h"
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QQmlContext>
@@ -31,7 +34,9 @@ int main(int argc, char **argv)
     bool offline = false, sdr = false;
     for (int i = 1; i < argc; ++i) {
         const QByteArray a(argv[i]);
-        if (a == "--offline" || a == "--roundtrip" || a == "--dump-cues") offline = true;
+        if (a == "--offline" || a == "--roundtrip" || a == "--dump-cues" || a == "--self-check" || a == "--idle-match"
+            || a == "--lid-blend")
+            offline = true;
         if (a == "--sdr") sdr = true;
     }
     if (offline) {
@@ -61,6 +66,19 @@ int main(int argc, char **argv)
     p.addOptions({
         {"docs", "Directory holding CONTRACT.md and TIMELINE_CUES.md.", "dir", PTM_REPO_ROOT "/docs"},
         {"repo", "Repository root, for assets/processed.", "dir", PTM_REPO_ROOT},
+        {"assets", "Directory holding the Phase 4 MANIFEST.json (default: <repo>/assets/processed).", "dir"},
+        {"verify-assets", "Check every loaded file against the manifest's sha256."},
+        {"no-micro-life", "Freeze the idle micro-life."},
+        {"idle-hz", "Idle micro-life redraw rate.", "hz", "30"},
+        {"no-vignette", "Offline: draw the base scene without the vignette."},
+        {"no-relight", "Offline: evaluate no lights."},
+        {"debug-view", "Offline: 1 material ids, 2 fireball visibility, 3 apron bounce.", "n", "0"},
+        {"only", "Offline: 'base' (the widget's draw list) or 'fx' (the overlay's).", "which"},
+        {"trigger", "Offline: draw the toggle with the guard at this angle (0 to 116).", "deg"},
+        {"thrown", "Offline, with --trigger: the switch is thrown."},
+        {"self-check", "Gate G.5: GPU readback of a premultiplied edge texel, LUT entries and 16-bit precision."},
+        {"idle-match", "Compare the idle composite with P01_pad_dormant (mean and 99th percentile dE2000)."},
+        {"lid-blend", "Check the lid cross-blend: largest tick-to-tick luminance change, ticks A:B.", "a:b"},
         {"hero", "Hero output name (default: anchors canvas.output).", "name"},
         {"sdr", "Do not request an HDR swap chain."},
         {"sdr-transform", "Keep the SDR tone map on an HDR swap chain (calibration only)."},
@@ -109,7 +127,9 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    const ptm::DitherNoise noise = ptm::loadDitherNoise(p.value("repo"));
+    const QString assetDir = p.isSet("assets") ? p.value("assets") : p.value("repo") + "/assets/processed";
+    ptm::DitherNoise noise = ptm::loadDitherNoise(p.value("repo"));
+    if (noise.placeholder && p.isSet("assets")) noise = ptm::loadDitherNoiseFile(assetDir + "/bluenoise_256.png");
     if (noise.placeholder)
         qCWarning(lcMain) << "dither noise: built-in stand-in in use; the baked bluenoise_256.png is not present yet";
     else
@@ -134,13 +154,58 @@ int main(int argc, char **argv)
     } catch (const std::exception &e) {
         qCWarning(lcMain).noquote() << "audio unavailable, running silent:" << e.what();
     }
+    // Phase 4 assets. Without them the program runs as the empty scaffold.
+    const bool offlineStill = p.isSet("offline") || p.isSet("idle-match") || p.isSet("lid-blend") || p.isSet("self-check");
+    ptm::Assets assets;
+    if (QFileInfo::exists(assetDir + "/MANIFEST.json") && !p.isSet("roundtrip")) {
+        ptm::Assets::Options ao;
+        ao.dir = assetDir;
+        ao.verifyHashes = p.isSet("verify-assets");
+        ao.withDormant = p.isSet("idle-match");
+        ao.triggerFit = QSizeF(an.hoverTrigger.width() * an.widthPx, an.hoverTrigger.height() * an.heightPx);
+        ao.sabotScale = 0.17;
+        assets = ptm::Assets::load(ao);
+        for (const QString &problem : assets.problems()) qCWarning(lcMain).noquote() << "assets:" << problem;
+        if (assets.ok())
+            qCInfo(lcMain, "assets: %d files from %s in %.2f s, %.0f MB of textures", assets.fileCount(), qPrintable(assetDir),
+                   assets.loadSeconds(), double(assets.textureBytes()) / 1048576.0);
+        else
+            qCWarning(lcMain) << "assets: not usable, running as the empty scaffold";
+    } else if (!p.isSet("roundtrip")) {
+        qCWarning(lcMain).noquote() << "assets: no MANIFEST.json in" << assetDir << "- running as the empty scaffold";
+    }
+    SceneBridge::Options so;
+    so.microLife = !p.isSet("no-micro-life") && !offlineStill;
+    so.vignette = !p.isSet("no-vignette") && !p.isSet("idle-match");
+    so.relight = !p.isSet("no-relight");
+    so.debugView = p.value("debug-view").toInt();
+    so.idleHz = std::clamp(p.value("idle-hz").toDouble(), 1.0, 120.0);
+    if (offlineStill) so.fixedIdleTime = 0;
+    SceneBridge scene(&seq, &assets, so);
+
     QQmlEngine engine;
     RawTexture::setNoise(noise);
+    RawTexture::setAssets(&assets);
+    engine.rootContext()->setContextProperty("scene", &scene);
     qmlRegisterType<RawTexture>("Ptm.Native", 1, 0, "RawTexture");
     engine.rootContext()->setContextProperty("seq", &seq);
 
     if (p.isSet("roundtrip"))
         return roundTrip(&engine, p.value("keep"));
+    if (p.isSet("self-check") || p.isSet("idle-match") || p.isSet("lid-blend")) {
+        if (!assets.ok()) {
+            std::printf("FAIL no usable assets in %s\n", qPrintable(assetDir));
+            return 2;
+        }
+        int rc = 0;
+        if (p.isSet("self-check")) rc |= selfcheck::textures(&engine, assets);
+        if (p.isSet("idle-match")) rc |= selfcheck::idleMatch(&engine, assets, &seq);
+        if (p.isSet("lid-blend")) {
+            const QStringList ab = p.value("lid-blend").split(':');
+            rc |= selfcheck::lidBlend(&engine, &seq, ab.value(0).toInt(), ab.value(1).toInt());
+        }
+        return rc;
+    }
 
     if (p.isSet("offline")) {
         QSize size(an.widthPx, an.heightPx);
@@ -150,6 +215,9 @@ int main(int argc, char **argv)
         }
         seq.setTick(p.value("tick").toInt());
         QVariantMap props{{"testPattern", p.isSet("test-pattern")}};
+        if (p.value("only") == "base") props.insert("fx", false);
+        if (p.value("only") == "fx") props.insert("base", false);
+        if (p.isSet("trigger")) scene.forceTrigger(1.0, p.value("trigger").toDouble(), p.isSet("thrown"));
         if (p.isSet("bloom-k")) props.insert("bloomOverride", p.value("bloom-k").toDouble());
         OfflineRenderer r(&engine, QUrl("qrc:/qml/OfflineFrame.qml"), size, OfflineRenderer::Half, props);
         if (!r.ok()) return 3;
@@ -258,6 +326,20 @@ int main(int argc, char **argv)
             audio->setActive(false);
         }
     });
+
+    // Click 1 and the timed auto-close play the guard clack; the stream is
+    // released again a few seconds later unless a launch has started.
+    QTimer clackRelease;
+    clackRelease.setSingleShot(true);
+    clackRelease.setInterval(4000);
+    QObject::connect(&clackRelease, &QTimer::timeout, &app, [&] { if (audio && !seq.running()) audio->setActive(false); });
+    scene.setClack([&] {
+        if (!audio) return;
+        audio->setActive(true);
+        audio->playClick();
+        clackRelease.start();
+    });
+    scene.startIdleClock();
 
     SurfaceOptions opt;
     opt.heroOutput = p.isSet("hero") ? p.value("hero") : an.output;

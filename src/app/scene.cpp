@@ -276,12 +276,15 @@ LidPose Lid::pose(double tick) const
     planeAt(kHingeHeightM, M3::rotation(m_axis, rad(m_openDeg - p.angleDeg)), &p.openPlate, &p.planeOpen,
             &p.normalOpen, m_openDeg);
 
-    // P05: the rim, placed once along the lid's projected diameter at the
+    // P05: the rim, placed once along the lid's projected extent at the
     // edge-on pose. Its placement does not change with the angle.
     const M3 edge = M3::rotation(m_axis, rad(m_edgeOn));
     const V3 mid{m_centre.x, 0.5 * (kTopHeightM + kHingeHeightM), m_centre.z};
     const V3 c = m_pivot + edge * (mid - m_pivot);
-    const QPointF farEnd = m_cam.project(c + m_axis * m_radius), nearEnd = m_cam.project(c - m_axis * m_radius);
+    // Seen edge-on, the disc is a segment from the hinge side to the far
+    // side, along the lid's own radial direction (P05's bottom is the hinge side).
+    const V3 radial = (edge * (mid - m_pivot)).normalized();
+    const QPointF farEnd = m_cam.project(c + radial * m_radius), nearEnd = m_cam.project(c - radial * m_radius);
     const QPointF top(m_edgeRect.center().x(), m_edgeRect.top()), bottom(m_edgeRect.center().x(), m_edgeRect.bottom());
     // Similarity (scale + rotation + translation) taking the plate segment to the canvas segment.
     const QPointF dp = bottom - top, dc = nearEnd - farEnd;
@@ -629,7 +632,9 @@ M3 guardHomography(const Camera &cam, double angleDeg, bool open, const M3 &plac
     const auto hood = [&](double a) { return console * M3::rotation({1, 0, 0}, rad(-a)); };   // Z-up frame
     const double ref = open ? TriggerMachine::kGuardOpenDeg : 0;
     const M3 cur = hood(angleDeg);
-    const V3 pt = pivot + toW(cur * V3{0, -1.16, rig::kGuardTopZ});
+    // The guard plate is treated as a card hinged on the pin axis: the plane
+    // passes through the axis, so the hinge edge stays on the pins at every angle.
+    const V3 pt = pivot;
     const V3 n = toW(cur * V3{0, 0, 1});
     const M3 toRef = swap * (hood(ref) * cur.transposed()) * swap;
     M3 h = planeHomography(cam, toRef, pivot, pt, n);

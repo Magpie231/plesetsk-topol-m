@@ -23,6 +23,7 @@ Item {
             property real intensity: root.live ? seq.light : 0
             property real kelvin: root.live ? seq.kelvin : 3400
             property real reach: 0.35
+            property vector4d lutColour: root.live ? scene.frame.emitterTint : Qt.vector4d(0, 0, 0, 0)
             fragmentShader: "qrc:/shaders/side_flash.frag.qsb"
         }
     }
