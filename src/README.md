@@ -36,7 +36,7 @@ Debian; they concern static Qt builds and can be ignored.
 | `app/assets.*` | Loads the Phase 4 manifest: checks every entry is linear, keeps premultiplied albedo as stored, decodes `_height` to metres, crops each sprite to its content, and packs three textures per plate (`.albedo` RGBA32F, `.nra` and `.hmm` RGBA16F). Thermal LUT with `peak_linear`, six-way atlases, curl maps. |
 | `app/scene.*` | Scene maths, a pure function of the tick: Phase 1 camera, plane homographies for the lid and guard hinges, hull and sabot ballistics, plume, shockwave, trigger state machine. |
 | `app/scenebridge.*` | Hands the per-tick state to QML as matrices and vectors, and drives the trigger from hover and clicks. |
-| `app/selfcheck.*` | `--self-check` (gate G.5), `--idle-match`, `--lid-blend`, `--relight-stats`. |
+| `app/selfcheck.*` | `--self-check` (gate G.5), `--idle-match`, `--lid-blend`, `--relight-stats`, `--cue-trace` (C00 to C08 against `tol_ticks`), `--backlit` (gate G.4 at run time). |
 | `app/noise.*` | Loads `assets/processed/bluenoise_256.png`; until it exists, a logged stand-in. |
 | `qml/Pipeline.qml` | Shared chain: scene (linear RGBA16F) → bloom → AgX → encoding → dither. |
 | `qml/BaseScene.qml` | Widget draw list: sky, pad, relighting, lid, launch toggle. |
@@ -59,6 +59,12 @@ build/src/plesetsk-topol-m --assets DIR --self-check     # gate G.5 readback
 build/src/plesetsk-topol-m --assets DIR --idle-match     # idle composite against P01
 build/src/plesetsk-topol-m --assets DIR --lid-blend 427:1022
 build/src/plesetsk-topol-m --assets DIR --relight-stats 1301
+build/src/plesetsk-topol-m --cue-trace
+build/src/plesetsk-topol-m --backlit 1301
+# Live: block the GUI thread for 50 ms at tick 600 and log where the next poll lands.
+build/src/plesetsk-topol-m --no-audio --fire-after 3000 --quit-after-sequence --inject-stall 600:50
+# Calibration only: override look constants (names in scenebridge.cpp), e.g. the smoke light sweep.
+build/src/plesetsk-topol-m --offline --tick 1420 --tune smokeLightAz=90 --out sweep.png
 build/src/plesetsk-topol-m --assets DIR --offline --tick 0 --trigger 116 --thrown --out t.png
 build/src/plesetsk-topol-m --help
 ```

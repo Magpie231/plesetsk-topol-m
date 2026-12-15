@@ -51,15 +51,15 @@ Item {
         active: root.keepBloom || root.bloomK > 0
     }
 
-    RawTexture { id: noise; source: "builtin:noise"; nearest: true; repeat: true }
-    RawTexture { id: flow; source: "asset:curl"; repeat: true }
+    RawTexture { id: noiseTex; source: "builtin:noise"; nearest: true; repeat: true }
+    RawTexture { id: flowTex; source: "asset:curl"; repeat: true }
 
     ShaderEffect {
         anchors.fill: parent
         property var scene: sceneRoot
         property var bloom: bloom.active ? bloom.result : sceneRoot
-        property var noise: noise
-        property var flow: flow
+        property var noise: noiseTex
+        property var flow: flowTex
         property point impulse: root.impulsePx
         property size canvas: Qt.size(3840, 2160)
         property vector4d shock: root.shock

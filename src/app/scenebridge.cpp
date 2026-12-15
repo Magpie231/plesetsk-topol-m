@@ -9,10 +9,24 @@ using namespace ptm;
 
 namespace {
 
-// Starting values, to be calibrated against the reference in Phase 7.
-constexpr double kLightGain = 12.0;       // multiplies the LUT radiance of the fireball as a light
+// Look constants, calibrated against the reference frames in WO-016
+// (qa/phase07/REPORT.md). Each can be overridden with --tune for calibration.
+constexpr double kLightGain = 100.0;       // multiplies the LUT radiance of the fireball as a light
+constexpr double kLightUShift = 0.45;      // LUT offset of the light colour from the cue's kelvin
+constexpr double kFireEdgeUShift = 0.2;    // LUT offset of the fireball's rim
 constexpr double kFogMax = 0.12;          // never above 0.15 (CONTRACT 3.3)
 constexpr double kColdU = 0.97;           // thermal LUT coordinate of cooled smoke
+constexpr double kSmokeAlbedo = 0.19;     // sooty smoke, single-scattering albedo towards the camera
+constexpr double kSmokeOchre = 0.9;      // 0 = neutral grey, 1 = the LUT smoke end's chromaticity
+constexpr double kSmokeAmbient = 1.0;     // sky irradiance gain on the smoke
+constexpr double kSmokeFireScatter = 0.05; // fireball light scattered by the smoke
+constexpr double kSmokeEmissive = 3.0;    // incandescent folds
+constexpr double kSmokeAlpha = 2.4;       // multiplies the plume model's slice opacity
+constexpr double kSmokeClear = 1.0;       // radius, in drawn fireball radii, inside which slices thin out
+constexpr double kSmokeSize = 1.2;        // multiplies the plume model's slice size
+constexpr double kFireGain = 1.0;         // fireball radiance over the LUT value
+constexpr double kFireSize = 1.4;         // drawn fireball radius over the cue's emitter radius
+constexpr double kSpillGain = 0.03;       // light added over the desktop
 constexpr double kSabotStageScale = 0.17; // canvas px per plate px for P07 (the plates carry no scale)
 
 QVector4D v4(const QRectF &r) { return QVector4D(float(r.x()), float(r.y()), float(r.width()), float(r.height())); }
@@ -51,6 +65,20 @@ QMatrix4x4 SceneBridge::mat(const M3 &m, bool homography)
     const QList<double> l = homography ? m.toList() : QList<double>(m.m.begin(), m.m.end());
     return QMatrix4x4(float(l[0]), float(l[1]), float(l[2]), 0, float(l[3]), float(l[4]), float(l[5]), 0,
                       float(l[6]), float(l[7]), float(l[8]), 0, 0, 0, 0, 1);
+}
+
+void SceneBridge::setLightOverride(bool on, const V3 &posCam, double intensity, bool bounce)
+{
+    m_bounce = bounce || !on;
+    m_lightOverride = on;
+    m_lightOverridePos = posCam;
+    m_lightOverrideIntensity = intensity;
+    updateFrame();
+}
+
+double SceneBridge::tune(const char *name, double fallback) const
+{
+    return m_opt.tune.value(QLatin1String(name), fallback);
 }
 
 SceneBridge::SceneBridge(Sequence *seq, const Assets *assets, const Options &opt, QObject *parent)
@@ -132,11 +160,12 @@ void SceneBridge::buildStage()
     s["collar"] = QVector4D(float(c.value(0).toDouble() * a.widthPx), float(c.value(1).toDouble() * a.heightPx),
                             float(rim.value("rx_px").toDouble()), float(rim.value("ry_px").toDouble()));
     s["vignette"] = QVector4D(0.10f, 0.16f, 0.07f, m_opt.vignette ? 1.0f : 0.0f);
-    s["coldU"] = kColdU;
+    s["coldU"] = tune("coldU", kColdU);
     QVariantMap rects;
-    QVector3D apron(0.3f, 0.3f, 0.3f), sky(1, 1, 1);
+    QVector3D apron(0.3f, 0.3f, 0.3f), skyTop(1, 1, 1), skyHorizon(1, 1, 1), smoke(tune("smokeAlbedo", kSmokeAlbedo), tune("smokeAlbedo", kSmokeAlbedo), tune("smokeAlbedo", kSmokeAlbedo));
     if (ready()) {
-        for (const QString &n : Assets::spriteNames() + QStringList{"pad", "sky"})
+        for (const QString &n : Assets::spriteNames() + QStringList{"pad", "sky", "housing_clear"})
+            if (m_assets->has(n + ".albedo"))
             rects[n] = v4(QRectF(m_assets->plate(n).box));
         s["lutPeak"] = m_assets->lutPeak();
         s["grid"] = QSizeF(m_assets->flipbookGrid());
@@ -155,6 +184,26 @@ void SceneBridge::buildStage()
                 }
         }
         if (n) apron = QVector3D(float(sum[0] / n), float(sum[1] / n), float(sum[2] / n));
+        // Overcast sky radiance from P00_sky: the top eighth of the plate for
+        // the zenith, a band just above the horizon for the low sky.
+        const QImage skyImg = m_assets->image("sky.albedo");
+        const auto band = [&skyImg](double y0, double y1) {
+            double s[3] = {0, 0, 0};
+            int count = 0;
+            for (int y = int(y0 * skyImg.height()); y < int(y1 * skyImg.height()); y += 8) {
+                const auto *p = reinterpret_cast<const float *>(skyImg.constScanLine(y));
+                for (int x = 0; x < skyImg.width(); x += 8, ++count)
+                    for (int k = 0; k < 3; ++k) s[k] += p[x * 4 + k];
+            }
+            return count ? QVector3D(float(s[0] / count), float(s[1] / count), float(s[2] / count)) : QVector3D(1, 1, 1);
+        };
+        skyTop = band(0.02, 0.14);
+        skyHorizon = band(0.42, 0.50);
+        // Smoke albedo: neutral grey, leaning to the chromaticity of the LUT's smoke end.
+        QVector3D chroma = m_assets->lut(tune("coldU", kColdU));
+        const float y = 0.2126f * chroma.x() + 0.7152f * chroma.y() + 0.0722f * chroma.z();
+        if (y > 0) chroma /= y;
+        smoke = (QVector3D(1, 1, 1) * float(1 - tune("smokeOchre", kSmokeOchre)) + chroma * float(tune("smokeOchre", kSmokeOchre))) * float(tune("smokeAlbedo", kSmokeAlbedo));
     } else {
         s["lutPeak"] = 1.0;
         s["grid"] = QSizeF(6, 4);
@@ -162,7 +211,15 @@ void SceneBridge::buildStage()
     }
     s["rects"] = rects;
     s["apronTint"] = v4(apron, 1);
-    s["ambient"] = v4(sky, 1);
+    s["skyTop"] = v4(skyTop, tune("smokeAmbient", kSmokeAmbient));
+    s["skyHorizon"] = v4(skyHorizon, 1);
+    s["smokeAlbedo"] = v4(smoke, 1);
+    s["fireScatter"] = tune("smokeFireScatter", kSmokeFireScatter);
+    s["emissiveGain"] = tune("smokeEmissive", kSmokeEmissive);
+    s["fireGain"] = tune("fireGain", kFireGain);
+    s["fireSize"] = tune("fireSize", kFireSize);
+    s["spillGain"] = tune("spillGain", kSpillGain);
+    m_fogColour = smoke * skyHorizon;      // thin smoke between camera and background scatters the low sky
     s["sabotCount"] = m_sabots.count();
     s["puffCount"] = Plume::kPuffs;
     m_stage = s;
@@ -267,29 +324,33 @@ void SceneBridge::updateFrame()
 
     // ---- Emitter and plume lights, coloured only through the thermal LUT ----
     const SphereLight em = m_plume.emitter(tick);
-    const double light = m_opt.relight ? em.intensity : 0;
+    const double light = m_lightOverride ? m_lightOverrideIntensity : m_opt.relight ? em.intensity : 0;
     const auto colour = [this](double kelvin, double intensity) {
         if (!ready() || intensity <= 0) return QVector4D();
-        return v4(m_assets->lut(m_assets->kelvinToU(kelvin)) * float(intensity * kLightGain), 1);
+        // What lights the scene is the fireball's outer envelope, which is
+        // cooler than its core: further along the LUT than the cue's kelvin.
+        const double u = std::min(1.0, m_assets->kelvinToU(kelvin) + tune("lightUShift", kLightUShift));
+        return v4(m_assets->lut(u) * float(intensity * tune("lightGain", kLightGain)), 1);
     };
     f["relight"] = light;
+    f["bounce"] = m_bounce ? 1.0 : 0.0;       // 0 only in the back-lit check, to show the direct term alone
     // The cue's emitter is a sphere centred on the apron at A07, so only its
     // upper half is above ground. As a light it acts from that half's
     // centroid, 3/8 of the radius up; lit from the centre itself, the flat
     // apron would see it edge-on and receive nothing.
     const V3 up = m_cam.worldToCam() * V3{0, 1, 0};
-    const V3 lightPos = em.posCam + up * (0.375 * em.radiusM);
+    const V3 lightPos = m_lightOverride ? m_lightOverridePos : em.posCam + up * (0.375 * em.radiusM);
     f["emitter"] = QVector4D(float(lightPos.x), float(lightPos.y), float(lightPos.z), float(em.radiusM));
     f["emitterCol"] = colour(em.kelvin, light);
     f["emitterPx"] = m_plume.emitterPx();
     f["emitterRadiusPx"] = m_plume.emitterRadiusPx(tick);
-    f["emitterU"] = ready() ? m_assets->kelvinToU(em.kelvin) : 0.2;
+    f["emitterU"] = ready() ? std::min(1.0, m_assets->kelvinToU(em.kelvin) + tune("fireEdgeUShift", kFireEdgeUShift)) : 0.2;
     f["emitterTint"] = ready() ? v4(m_assets->lut(m_assets->kelvinToU(em.kelvin)), 1) : QVector4D();
     f["light"] = em.intensity;
     QVariantList lp, lc;
     const QList<SphereLight> plume = m_plume.plumeLights(tick);
     for (int i = 0; i < 8; ++i) {
-        if (i < plume.size() && m_opt.relight) {
+        if (i < plume.size() && m_opt.relight && !m_lightOverride) {
             const SphereLight &l = plume[i];
             lp << QVector4D(float(l.posCam.x), float(l.posCam.y), float(l.posCam.z), float(l.radiusM));
             lc << colour(l.kelvin, l.intensity);
@@ -305,13 +366,23 @@ void SceneBridge::updateFrame()
     {
         QVariantList list;
         const QPointF e = m_plume.emitterPx();
+        const double fireR = m_plume.emitterRadiusPx(tick) * tune("fireSize", kFireSize);
+        // Flame stays opaque well below peak light: full clearing from a fifth of it.
+        const double burn = std::clamp(em.intensity / 0.2, 0.0, 1.0);
         for (const Puff &p : m_plume.puffs(tick)) {
             QVariantMap m;
-            const double half = 0.5 * std::max(p.sizePx, 1.0);
+            const double half = 0.5 * std::max(p.sizePx * tune("smokeSize", kSmokeSize), 1.0);
             m["rect"] = p.alpha > 0 ? v4(QRectF(p.posPx.x() - half, p.posPx.y() - half, 2 * half, 2 * half)) : v4(none);
             m["frame"] = p.frame;
             m["rotation"] = p.rotation;
-            m["alpha"] = p.alpha;
+            // Inside the fireball there is flame, not cooled smoke: a slice
+            // centred there thins out while the emitter burns, so that it
+            // cannot stand in front of the core as an unlit patch.
+            const double reach = std::max(1.0, fireR * tune("smokeClear", kSmokeClear));
+            const double dist = std::hypot(p.posPx.x() - e.x(), p.posPx.y() - e.y()) / reach;
+            const double outside = std::clamp((dist - 0.45) / 0.75, 0.0, 1.0);
+            const double keep = 1.0 - burn * (1.0 - outside * outside * (3.0 - 2.0 * outside));
+            m["alpha"] = std::min(1.0, p.alpha * keep * tune("smokeAlpha", kSmokeAlpha));
             m["heat"] = p.heat;
             m["lit"] = p.lit;
             m["seed"] = p.seed;
@@ -319,13 +390,17 @@ void SceneBridge::updateFrame()
             // direction on screen and from behind the slice.
             const QVector3D d(float((e.x() - p.posPx.x()) / std::max(half, 1.0)),
                               float(-(e.y() - p.posPx.y()) / std::max(half, 1.0)), -0.6f);
-            m["lightDir"] = v4(d.normalized(), 0);
+            // Phase 7 sweep: --tune smokeLightAz=<degrees> lights every slice from
+            // one screen direction instead, to show the six-way self-shadowing.
+            const double az = tune("smokeLightAz", -1.0);
+            const QVector3D swept(float(std::cos(az * M_PI / 180.0)), float(std::sin(az * M_PI / 180.0)), -0.6f);
+            m["lightDir"] = v4((az >= 0 ? swept : d).normalized(), 0);
             list << m;
         }
         f["puffs"] = list;
         const double smoke = t.valueAt("smoke", tick);
         f["smoke"] = smoke;
-        f["fogCol"] = ready() ? v4(m_assets->lut(kColdU), std::min(kFogMax, kFogMax * smoke)) : QVector4D();
+        f["fogCol"] = ready() ? v4(m_fogColour, std::min(tune("fogMax", kFogMax), tune("fogMax", kFogMax) * smoke)) : QVector4D();
     }
 
     // ---- Optics ----
@@ -362,9 +437,14 @@ void SceneBridge::updateTrigger()
     m["opacity"] = opacity;
     m["thrown"] = thrown;
     m["legend"] = guard / TriggerMachine::kGuardOpenDeg;
-    QVariantMap housing = spriteAt(flat, flat, 1.0);
+    // Thrown: the housing without its off lever (see assets.cpp) under P11.
+    const bool clear = thrown && ready() && m_assets->has("housing_clear.albedo");
+    QVariantMap housing = spriteAt(flat, flat, clear ? 0.0 : 1.0);
     housing["rect"] = v4(outputBox(flat, plate("housing", QRectF(1313, 521, 1161, 1409)), canvas));
     m["housing"] = housing;
+    QVariantMap housingClear = housing;
+    housingClear["weight"] = clear ? 1.0 : 0.0;
+    m["housingClear"] = housingClear;
     QVariantMap lever = spriteAt(flat, flat, thrown ? 1.0 : 0.0);
     lever["rect"] = v4(outputBox(flat, plate("switch", QRectF(1784, 520, 169, 509)), canvas));
     m["lever"] = lever;

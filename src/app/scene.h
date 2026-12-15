@@ -98,7 +98,7 @@ public:
     double openStopDeg() const { return m_openDeg; }
     static constexpr double kHingeHeightM = 0.19; // hinge axis above the apron (plate rig)
     static constexpr double kTopHeightM = 0.33;   // closed lid top face
-    static constexpr double kEdgeBlendDeg = 12.0; // half-width of the P05 cross-blend
+    static constexpr double kEdgeBlendDeg = 20.0; // half-width of the P05 cross-blend
 private:
     const Timeline *m_t = nullptr;
     Camera m_cam;

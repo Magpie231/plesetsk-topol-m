@@ -35,7 +35,7 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; ++i) {
         const QByteArray a(argv[i]);
         if (a == "--offline" || a == "--roundtrip" || a == "--dump-cues" || a == "--self-check" || a == "--idle-match"
-            || a == "--lid-blend" || a == "--relight-stats")
+            || a == "--lid-blend" || a == "--relight-stats" || a == "--backlit" || a == "--cue-trace")
             offline = true;
         if (a == "--sdr") sdr = true;
     }
@@ -72,6 +72,7 @@ int main(int argc, char **argv)
         {"idle-hz", "Idle micro-life redraw rate.", "hz", "10"},
         {"no-vignette", "Offline: draw the base scene without the vignette."},
         {"no-relight", "Offline: evaluate no lights."},
+        {"tune", "Calibration only: override look constants, e.g. lightGain=12,smokeAlbedo=0.2.", "list"},
         {"debug-view", "Offline: 1 material ids, 2 fireball visibility, 3 apron bounce.", "n", "0"},
         {"only", "Offline: 'base' (the widget's draw list) or 'fx' (the overlay's).", "which"},
         {"trigger", "Offline: draw the toggle with the guard at this angle (0 to 116).", "deg"},
@@ -79,6 +80,9 @@ int main(int argc, char **argv)
         {"self-check", "Gate G.5: GPU readback of a premultiplied edge texel, LUT entries and 16-bit precision."},
         {"idle-match", "Compare the idle composite with P01_pad_dormant (mean and 99th percentile dE2000)."},
         {"relight-stats", "Relit luminance on the water film and the dry concrete at this tick (G.7 preparation).", "tick"},
+        {"backlit", "Gate G.4 at run time: the emitter behind each receiver at this tick (interior rise <= 10 %).", "tick"},
+        {"cue-trace", "Offline cue trace: the tick at which each of C00 to C08 shows in the scene state."},
+        {"inject-stall", "Live: block the GUI thread once at this tick for this long, and log where the next poll lands.", "tick:ms"},
         {"lid-blend", "Check the lid cross-blend: largest tick-to-tick luminance change, ticks A:B.", "a:b"},
         {"hero", "Hero output name (default: anchors canvas.output).", "name"},
         {"sdr", "Do not request an HDR swap chain."},
@@ -157,7 +161,7 @@ int main(int argc, char **argv)
     }
     // Phase 4 assets. Without them the program runs as the empty scaffold.
     const bool offlineStill = p.isSet("offline") || p.isSet("idle-match") || p.isSet("lid-blend") || p.isSet("self-check")
-                              || p.isSet("relight-stats");
+                              || p.isSet("relight-stats") || p.isSet("backlit") || p.isSet("cue-trace");
     ptm::Assets assets;
     if (QFileInfo::exists(assetDir + "/MANIFEST.json") && !p.isSet("roundtrip")) {
         ptm::Assets::Options ao;
@@ -181,6 +185,8 @@ int main(int argc, char **argv)
     so.vignette = !p.isSet("no-vignette") && !p.isSet("idle-match");
     so.relight = !p.isSet("no-relight");
     so.debugView = p.value("debug-view").toInt();
+    for (const QString &kv : p.value("tune").split(',', Qt::SkipEmptyParts))
+        so.tune.insert(kv.section('=', 0, 0).trimmed(), kv.section('=', 1).toDouble());
     so.idleHz = std::clamp(p.value("idle-hz").toDouble(), 1.0, 120.0);
     if (offlineStill) so.fixedIdleTime = 0;
     SceneBridge scene(&seq, &assets, so);
@@ -194,7 +200,8 @@ int main(int argc, char **argv)
 
     if (p.isSet("roundtrip"))
         return roundTrip(&engine, p.value("keep"));
-    if (p.isSet("self-check") || p.isSet("idle-match") || p.isSet("lid-blend") || p.isSet("relight-stats")) {
+    if (p.isSet("self-check") || p.isSet("idle-match") || p.isSet("lid-blend") || p.isSet("relight-stats") || p.isSet("backlit")
+        || p.isSet("cue-trace")) {
         if (!assets.ok()) {
             std::printf("FAIL no usable assets in %s\n", qPrintable(assetDir));
             return 2;
@@ -203,6 +210,8 @@ int main(int argc, char **argv)
         if (p.isSet("self-check")) rc |= selfcheck::textures(&engine, assets);
         if (p.isSet("idle-match")) rc |= selfcheck::idleMatch(&engine, assets, &seq);
         if (p.isSet("relight-stats")) rc |= selfcheck::relight(&engine, assets, &seq, p.value("relight-stats").toInt());
+        if (p.isSet("backlit")) rc |= selfcheck::backlit(&engine, assets, &seq, &scene, p.value("backlit").toInt());
+        if (p.isSet("cue-trace")) rc |= selfcheck::cueTrace(scene, &seq);
         if (p.isSet("lid-blend")) {
             const QStringList ab = p.value("lid-blend").split(':');
             rc |= selfcheck::lidBlend(&engine, &seq, ab.value(0).toInt(), ab.value(1).toInt());
@@ -358,6 +367,10 @@ int main(int argc, char **argv)
     Surfaces surfaces(&engine, &seq, opt);
     if (!surfaces.create()) return 4;
     surfacesPtr = &surfaces;
+    if (p.isSet("inject-stall")) {
+        const QStringList tm = p.value("inject-stall").split(':');
+        seq.injectStall(tm.value(0).toInt(), tm.value(1).toInt());
+    }
     if (p.isSet("fire-after")) {
         // Stands in for the two clicks until the Phase 6 guard exists:
         // Click 1 (guard clack) 600 ms before click 2.

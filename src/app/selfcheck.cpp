@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <vector>
 
 namespace selfcheck {
@@ -250,6 +251,182 @@ int relight(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq, int ti
                     chroma[1], chroma[2], px, py, need ? (pass ? " (> 1.0 linear) PASS" : " (> 1.0 linear) FAIL") : "");
         if (!pass) rc = 1;
     }
+    return rc;
+}
+
+// Offline cue trace. The scene models are stepped one tick at a time and the
+// tick at which each cue's visible state begins is read from the state itself
+// (not from the cue's own tick), then compared with the cue table.
+int cueTrace(const SceneBridge &scene, Sequence *seq)
+{
+    const ptm::Timeline &t = seq->timeline();
+    const int end = t.endTick();
+    // Onset of a change: the last tick before `changed` first holds.
+    const auto onset = [end](const std::function<bool(int)> &changed) {
+        for (int k = 0; k <= end; ++k)
+            if (changed(k)) return k - 1;
+        return -1000000;
+    };
+    struct Row { const char *id; const char *what; int seen; bool observable; };
+    const double a0 = scene.lid().angleAt(0);
+    int peakTick = 0;
+    for (int k = 0; k <= end; ++k) {
+        if (scene.lid().angleAt(k) > scene.lid().angleAt(peakTick) + 1e-9) peakTick = k;
+        if (scene.lid().angleAt(k) < scene.lid().angleAt(peakTick) - 1e-6) break;   // stop at the first descent
+    }
+    int firstSabot = -1000000;
+    for (int k = 0; k <= end && firstSabot < 0; ++k)
+        for (int s = 0; s < scene.sabots().count(); ++s)
+            if (scene.sabots().at(s, k).visible && scene.sabots().at(s, k).opacity > 0) { firstSabot = k - 1; break; }
+    const QList<Row> rows = {
+        {"C00", "sequence clock origin (tick 0 is the commit)", 0, true},
+        {"C01", "trigger opacity leaves 1", onset([&](int k) { return t.value("opacity", k) < 1.0; }), true},
+        {"C02", "hydraulics gain leaves 0", onset([&](int k) { return t.value("gain", k) > 0.0; }), true},
+        {"C03", "lid unlatch: a hold, the lid model does not move before C04", 0, false},
+        {"C04", "lid angle leaves the closed pose", onset([&](int k) { return scene.lid().angleAt(k) > a0 + 1e-9; }), true},
+        {"C05", "lid angle reaches its peak", peakTick, true},
+        {"C06", "hull appears and moves", onset([&](int k) { const auto h = scene.hull().at(k); return h.visible && h.velocityPxS > 0; }), true},
+        {"C07", "first sabot strip visible", firstSabot, true},
+        {"C08", "collar occlusion leaves 1", onset([&](int k) { return scene.hull().at(k).visible && scene.hull().at(k).occlusion < 1.0; }), true},
+    };
+    int rc = 0;
+    for (const Row &r : rows) {
+        const ptm::Cue *cue = nullptr;
+        for (const ptm::Cue &c : t.cues())
+            if (c.id == QLatin1String(r.id)) cue = &c;
+        if (!cue) { std::printf("cue trace %s: FAIL not in the cue table\n", r.id); rc = 1; continue; }
+        if (!r.observable) {
+            std::printf("cue trace %s %-22s cue tick %4d tol %d: no state to observe (%s)\n", r.id, qPrintable(cue->name), cue->tick,
+                        cue->tolTicks, r.what);
+            continue;
+        }
+        const int err = r.seen - cue->tick;
+        const bool pass = std::abs(err) <= cue->tolTicks;
+        std::printf("cue trace %s %-22s cue tick %4d tol %d: observed tick %4d (%+d) %s  [%s]\n", r.id, qPrintable(cue->name),
+                    cue->tick, cue->tolTicks, r.seen, err, pass ? "PASS" : "FAIL", r.what);
+        if (!pass) rc = 1;
+    }
+    return rc;
+}
+
+// Gate G.4, runtime half. For each receiver the emitter is moved onto the
+// receiver's own line of sight, behind it, and the receiver's camera-facing
+// interior is compared with the same frame unlit. Only rim light and the
+// apron bounce may reach it: the mean may rise by at most 10 %.
+int backlit(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq, SceneBridge *scene, int tick)
+{
+    const QImage hmm = assets.image("pad.hmm"), nra = assets.image("pad.nra");
+    OfflineRenderer r(engine, QUrl("qrc:/qml/OfflineFrame.qml"), hmm.size(), OfflineRenderer::Half,
+                      {{"fx", false}, {"bloomOverride", 0.0}});
+    if (!r.ok()) return 3;
+    r.setProperty("encoding", 2);
+    seq->setTick(tick);
+    const ptm::Camera &cam = scene->camera();
+    const double radius = scene->frame().value("emitter").value<QVector4D>().w();   // the emitter's own radius at this tick
+    const auto lum = [](const float *p) { return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]; };
+    const auto height = [&hmm](int x, int y) {
+        return double(float(reinterpret_cast<const qfloat16 *>(hmm.constScanLine(y))[x * 4]));
+    };
+    const auto matid = [&hmm](int x, int y) {
+        return int(std::lround(float(reinterpret_cast<const qfloat16 *>(hmm.constScanLine(y))[x * 4 + 2])));
+    };
+    // Receivers as boxes on the 3840 x 2160 canvas. On the pad plate the
+    // interior is every raised, shaded pixel in the box (not sky, water or
+    // flat concrete); the lid is its own sprite, so its box is used whole.
+    struct Receiver { const char *name; QRect box; bool plate; };
+    const double sx = hmm.width() / 3840.0, sy = hmm.height() / 2160.0;
+    const QList<Receiver> receivers = {
+        {"mast (left)", QRect(20, 80, 160, 1240), true},
+        {"mast (right)", QRect(3660, 80, 180, 1240), true},
+        {"treeline", QRect(2800, 960, 800, 200), true},
+        {"vent dome", QRect(2340, 1640, 140, 120), true},
+        {"lid underside", QRect(1800, 760, 560, 400), false},
+    };
+    scene->setLightOverride(true, {0, 0, 1}, 0.0);
+    const FloatFrame dark = r.render();
+    if (!dark.valid()) return 3;
+    int rc = 0;
+    for (const Receiver &rv : receivers) {
+        const QRect b(int(rv.box.x() * sx), int(rv.box.y() * sy), int(rv.box.width() * sx), int(rv.box.height() * sy));
+        // Camera-facing interior: on the pad plate, the pixels of the box's
+        // commonest raised material whose normal points at the viewer within
+        // 30 degrees. Rims, top faces and neighbouring objects are left out:
+        // those may be lit from behind.
+        std::vector<std::pair<int, int>> px;
+        int common = 3;
+        if (rv.plate) {
+            int count[11] = {0};
+            for (int y = b.top(); y <= b.bottom(); ++y)
+                for (int x = b.left(); x <= b.right(); ++x) {
+                    const int id = matid(x, y);
+                    if (id >= 3 && id <= 10 && height(x, y) >= 0.3) ++count[id];
+                }
+            common = int(std::max_element(count + 3, count + 11) - count);
+        }
+        for (int y = b.top(); y <= b.bottom(); ++y)
+            for (int x = b.left(); x <= b.right(); ++x) {
+                if (rv.plate) {
+                    const auto *n = reinterpret_cast<const qfloat16 *>(nra.constScanLine(y)) + x * 4;
+                    const double nx = float(n[0]), ny = float(n[1]);
+                    if (matid(x, y) != common || height(x, y) < 0.3 || nx * nx + ny * ny > 0.25) continue;
+                }
+                px.emplace_back(x, y);
+            }
+        if (px.empty()) { std::printf("backlit %s: FAIL no interior pixels\n", rv.name); rc = 1; continue; }
+        const auto &mid = px[px.size() / 2];
+        const QPointF c(mid.first / sx, mid.second / sy);
+        const ptm::V3 at = rv.plate ? cam.onHeight(c, height(mid.first, mid.second))
+                                    : scene->lid().pivot() + ptm::V3{0, 3.0, 0};
+        const ptm::V3 p = cam.toCam(at);
+        const double dist = std::sqrt(p.dot(p));
+        // Behind it on the same line of sight. "Behind" has to hold for the
+        // whole receiver, so the light stands off by twice the receiver's
+        // half-extent across the line of sight (a mast is 30 m tall), and
+        // never closer than its own radius plus 2 m.
+        double hLo = 1e9, hHi = -1e9;
+        if (rv.plate)
+            for (size_t i = 0; i < px.size(); i += 5) {
+                const double h = height(px[i].first, px[i].second);
+                hLo = std::min(hLo, h); hHi = std::max(hHi, h);
+            }
+        else { hLo = 0; hHi = 2 * 3.8; }
+        const double across = std::max(0.5 * (hHi - hLo), 0.5 * rv.box.width() * dist / cam.focalPx());
+        const double off = std::max(radius + 2.0, 2.0 * across);
+        const ptm::V3 behind = p * ((dist + off) / dist);
+        if (rv.plate && qEnvironmentVariableIsSet("PTM_BACKLIT_DEBUG")) {
+            std::vector<double> ds;
+            for (size_t i = 0; i < px.size(); i += 7) {
+                const ptm::V3 q = cam.toCam(cam.onHeight(QPointF(px[i].first / sx, px[i].second / sy), height(px[i].first, px[i].second)));
+                ds.push_back(std::sqrt(q.dot(q)));
+            }
+            std::sort(ds.begin(), ds.end());
+            std::printf("  %s: per-pixel distance min %.1f, p10 %.1f, median %.1f, p90 %.1f, max %.1f m; camera height %.2f m\n", rv.name,
+                        ds.front(), ds[ds.size() / 10], ds[ds.size() / 2], ds[ds.size() * 9 / 10], ds.back(), cam.position().y);
+        }
+        const auto mean = [&](const FloatFrame &f) {
+            double sum = 0;
+            for (const auto &q : px) sum += lum(f.rgba.data() + (size_t(q.second) * hmm.width() + q.first) * 4);
+            return sum / double(px.size());
+        };
+        scene->setLightOverride(true, behind, 1.0, false);
+        const FloatFrame direct = r.render();
+        scene->setLightOverride(true, behind, 1.0, true);
+        const FloatFrame lit = r.render();
+        if (!lit.valid() || !direct.valid()) return 3;
+        if (qEnvironmentVariableIsSet("PTM_BACKLIT_DEBUG")) {
+            const QString dir = qEnvironmentVariable("PTM_BACKLIT_DEBUG");
+            lit.writeExr(dir + "/backlit_" + QString(rv.name).remove(' ').remove('(').remove(')') + ".exr");
+            dark.writeExr(dir + "/backlit_dark.exr");
+        }
+        const double m0 = mean(dark), m1 = mean(direct), m2 = mean(lit);
+        const double rise = m0 > 0 ? (m2 - m0) / m0 : 1e9;
+        const bool pass = rise <= 0.10;
+        std::printf("backlit tick %d, %-14s material %d, %zu interior pixels, receiver %.1f m from the camera, light %.1f m: unlit mean %.4f, "
+                    "direct term alone %+.2f %%, with the apron bounce %+.2f %% (limit 10 %%) %s\n", tick, rv.name, common, px.size(), dist,
+                    dist + off, m0, m0 > 0 ? (m1 - m0) / m0 * 100.0 : 0.0, rise * 100.0, pass ? "PASS" : "FAIL");
+        if (!pass) rc = 1;
+    }
+    scene->setLightOverride(false);
     return rc;
 }
 

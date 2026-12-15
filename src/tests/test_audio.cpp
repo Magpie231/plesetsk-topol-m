@@ -33,7 +33,7 @@ int main(int argc, char **argv)
     CHECK(bank.stems().size() == 6);
     const struct { const char *name; qint64 frames, transient; } want[] = {
         {"a01_guard_clack", 20160, 480}, {"a02_detent_thud", 24000, 480}, {"a03_hatch_hydraulics", 393600, -1},
-        {"a04_mortar_thump", 91200, 504}, {"a05_motor_roar", 288000, 502}, {"a06_sub_bass", 201600, -1}};
+        {"a04_mortar_thump", 76800, 480}, {"a05_motor_roar", 374400, 480}, {"a06_sub_bass", 201600, -1}};
     for (const auto &w : want) {
         const ptm::Stem *s = bank.byName(w.name);
         CHECK(s && s->frames == w.frames && s->transientFrame == w.transient && qint64(s->pcm.size()) == w.frames * 2);
@@ -54,8 +54,8 @@ int main(int argc, char **argv)
     };
     CHECK(find("C00").start == -480 && find("C00").stem->name == "a02_detent_thud");
     CHECK(find("C02").start == 24 * 400 && find("C02").cueGain && find("C02").length == 940 * 400);
-    CHECK(find("C06").start == 1022 * 400 - 504 && find("C06").length == 91200);
-    CHECK(find("C09").start == 1186 * 400 - 502 && find("C09").length == 288000);
+    CHECK(find("C06").start == 1022 * 400 - 480 && find("C06").length == 76800);
+    CHECK(find("C09").start == 1186 * 400 - 480 && find("C09").length == 374400);
     CHECK(find("C10").start == 1301 * 400 && find("C10").length == 201600);
     CHECK(find("C16").start == 2362 * 400 && find("C16").length == 180 * 400);
     CHECK(std::fabs(20 * std::log10(find("C16").gain) + 2.0) < 1e-9 && find("C16").edgeFade == 2400);
@@ -72,9 +72,9 @@ int main(int argc, char **argv)
     CHECK(same);
     // The thud's marked onset is at t = 0
     CHECK(mix.pcm[size_t(mix.origin * 2)] == thud->pcm[size_t(480 * 2)]);
-    // Peak: under the -1 dBFS ceiling, and equal to the Phase 2 trial (-2.16 dBFS sample peak)
+    // Peak: under the -1 dBFS ceiling, and equal to the Phase 2 remaster's trial (-2.905 dBFS sample peak)
     const double peak = mix.peakDbfs();
-    CHECK(peak <= -1.0 && std::fabs(peak - (-2.16)) < 0.05);
+    CHECK(peak <= -1.0 && std::fabs(peak - (-2.905)) < 0.05);
     // C16 is gated: silence at the very end, sound in the middle of the close
     CHECK(mix.pcm[mix.pcm.size() - 2] == 0.0f);
     double mid = 0;

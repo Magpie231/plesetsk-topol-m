@@ -49,7 +49,7 @@ Item {
         property point pitch: root.st.pitch
         property vector4d emitter: root.f.emitter
         property vector4d emitterCol: root.f.emitterCol
-        property real relight: root.f.relight
+        property real relight: root.f.relight * root.f.bounce
         property var albedo: padA
         property var nra: padN
         property var hmm: padH
@@ -116,6 +116,8 @@ Item {
     // ---- Launch toggle (A05) ----
     RawTexture { id: thA; source: "asset:housing.albedo" } RawTexture { id: thN; source: "asset:housing.nra" }
     RawTexture { id: thH; source: "asset:housing.hmm"; nearest: true }
+    RawTexture { id: tcA; source: "asset:housing_clear.albedo" } RawTexture { id: tcN; source: "asset:housing_clear.nra" }
+    RawTexture { id: tcH; source: "asset:housing_clear.hmm"; nearest: true }
     RawTexture { id: tsA; source: "asset:switch.albedo" } RawTexture { id: tsN; source: "asset:switch.nra" }
     RawTexture { id: tsH; source: "asset:switch.hmm"; nearest: true }
     RawTexture { id: gcA; source: "asset:guard_closed.albedo" } RawTexture { id: gcN; source: "asset:guard_closed.nra" }
@@ -125,6 +127,8 @@ Item {
     readonly property real trFade: showPad ? tr.opacity : 0
     PlateSprite { plate: "housing"; s: root.tr.housing; st: root.st; k: root.k; fade: root.trFade; albedo: thA; nra: thN; hmm: thH
              emissive: 6.0 * root.tr.legend }      // the backlit legend lights as the guard lifts
+    PlateSprite { plate: "housing"; s: root.tr.housingClear; st: root.st; k: root.k; fade: root.trFade; albedo: tcA; nra: tcN; hmm: tcH
+                  emissive: 6.0 * root.tr.legend }
     PlateSprite { plate: "switch"; s: root.tr.lever; st: root.st; k: root.k; fade: root.trFade; albedo: tsA; nra: tsN; hmm: tsH }
     PlateSprite { plate: "guard_closed"; s: root.tr.guardClosed; st: root.st; k: root.k; fade: root.trFade; albedo: gcA; nra: gcN; hmm: gcH }
     PlateSprite { plate: "guard_open"; s: root.tr.guardOpen; st: root.st; k: root.k; fade: root.trFade; albedo: goA; nra: goN; hmm: goH }

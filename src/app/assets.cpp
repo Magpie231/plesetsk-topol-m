@@ -279,14 +279,71 @@ Assets Assets::load(const Options &opt)
         // _metal is an 8-bit file holding 0 or 255.
         for (float &v : metal.v) v /= 255.0f;
         Plane nx = channel(normal, 0, 2, -1), ny = channel(normal, 1, 2, -1);
+
+        // P08 shows the lever in its off position. Once the switch is thrown
+        // P11 draws the lever up, so the off lever has to go. The bezel
+        // behind it is symmetric left to right and the lever lies over its
+        // left half, so that half is rebuilt as the mirror image of the right
+        // half. The result is kept as a second plate, "housing_clear".
+        struct Clear { bool on = false; Plane albedo, nx, ny, rough, ao, height, metal, matid, fourth; } clear;
+        if (name == "housing" && L.entries.contains("P11_switch_thrown_albedo")) {
+            const QRect lever = contentBox(L.open("P11_switch_thrown_albedo"));
+            --L.files;
+            const int w = albedo.w, h = albedo.h;
+            // Pivot: the foot of the thrown lever.
+            const int py = lever.bottom() - info.box.y() - 20, guess = int(lever.center().x()) - info.box.x();
+            const auto id = [&](int x, int y) { return x < 0 || y < 0 || x >= w || y >= h ? -1 : int(matid.at(x, y)[0]); };
+            // Mirror axis: the column about which the bezel's material ids
+            // above the pivot (where no lever lies) are most symmetric.
+            int cx = guess;
+            long best = -1;
+            for (int c = guess - 60; c <= guess + 60; ++c) {
+                long miss = 0;
+                for (int y = py - 260; y < py - 30; y += 2)
+                    for (int d = 4; d < 320; d += 2) miss += id(c + d, y) != id(c - d, y);
+                if (best < 0 || miss < best) { best = miss; cx = c; }
+            }
+            // Bezel radius: the last ring or boot pixel to the right of the pivot.
+            int r = 0;
+            for (int d = 1; d < 500 && cx + d < w; ++d)
+                if (id(cx + d, py) >= 9) r = d;
+            if (lever.isValid() && py > 0 && py < h && r > 20) {
+                clear = Clear{true, albedo, nx, ny, rough, ao, height, metal, matid, fourth};
+                const double reach = 1.2 * r;
+                for (int y = std::max(0, int(py - reach)); y < std::min(h, int(py + reach) + 1); ++y)
+                    for (int x = std::max(0, int(cx - reach)); x < cx; ++x) {
+                        const int mx = 2 * cx - x;
+                        if (mx >= w || std::hypot(double(x - cx), double(y - py)) > reach) continue;
+                        std::copy_n(albedo.at(mx, y), 4, clear.albedo.at(x, y));
+                        clear.nx.at(x, y)[0] = -nx.at(mx, y)[0];          // a mirrored surface leans the other way
+                        clear.ny.at(x, y)[0] = ny.at(mx, y)[0];
+                        clear.rough.at(x, y)[0] = rough.at(mx, y)[0];
+                        clear.ao.at(x, y)[0] = ao.at(mx, y)[0];
+                        clear.height.at(x, y)[0] = height.at(mx, y)[0];
+                        clear.metal.at(x, y)[0] = metal.at(mx, y)[0];
+                        clear.matid.at(x, y)[0] = matid.at(mx, y)[0];
+                    }
+            }
+        }
+        const auto reduce = [&](Plane &a, Plane &x, Plane &y, Plane &ro, Plane &o, Plane &he, Plane &me, Plane &id, Plane &f) {
+            a = shrink(a, info.scale);
+            x = shrink(x, info.scale); y = shrink(y, info.scale);
+            ro = shrink(ro, info.scale); o = shrink(o, info.scale);
+            he = shrink(he, info.scale); me = shrink(me, info.scale);
+            f = shrink(f, info.scale);
+            id = pick(id, a.w, a.h);
+        };
+        if (clear.on) {
+            if (info.scale < 1.0)
+                reduce(clear.albedo, clear.nx, clear.ny, clear.rough, clear.ao, clear.height, clear.metal, clear.matid, clear.fourth);
+            QMutexLocker l(&lock);
+            out.m_plates.insert("housing_clear", info);
+            out.m_images.insert("housing_clear.albedo", toFloat32(clear.albedo));
+            out.m_images.insert("housing_clear.nra", toHalf(clear.nx, clear.ny, clear.rough, clear.ao));
+            out.m_images.insert("housing_clear.hmm", toHalf(clear.height, clear.metal, clear.matid, clear.fourth));
+        }
         if (info.scale < 1.0) {
-            const Plane small = shrink(albedo, info.scale);
-            albedo = small;
-            nx = shrink(nx, info.scale); ny = shrink(ny, info.scale);
-            rough = shrink(rough, info.scale); ao = shrink(ao, info.scale);
-            height = shrink(height, info.scale); metal = shrink(metal, info.scale);
-            fourth = shrink(fourth, info.scale);
-            matid = pick(matid, albedo.w, albedo.h);
+            reduce(albedo, nx, ny, rough, ao, height, metal, matid, fourth);
         }
         QMutexLocker l(&lock);
         out.m_plates.insert(name, info);

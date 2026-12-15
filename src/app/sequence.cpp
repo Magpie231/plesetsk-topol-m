@@ -1,3 +1,4 @@
+#include <QThread>
 #include "sequence.h"
 #include <ctime>
 
@@ -76,6 +77,18 @@ void Sequence::poll()
         m_tick = now;
     }
     emit tickChanged();
+    if (m_stallFrom >= 0) {
+        // The poll after an injected stall: the state must be the one the clock asks for.
+        const int want = ptm::tickAt(double(clock - m_t0) * 1e-9, m_t.tickHz());
+        qInfo("injected stall: %d ms at tick %d; next poll %.2f ms after the stall ended is at tick %d, the clock asks for tick %d: %s",
+              m_stallMs, m_stallFrom, double(clock - m_stallEndNs) * 1e-6, m_tick, want, m_tick == want ? "PASS" : "FAIL");
+        m_stallFrom = -1;
+    } else if (m_running && m_stallTick >= 0 && m_tick >= m_stallTick) {
+        m_stallFrom = m_tick;
+        m_stallTick = -1;
+        QThread::msleep(m_stallMs);
+        m_stallEndNs = nowNs();
+    }
     m_overlay = overlayWanted();
     m_side = sideWanted();
     if (m_overlay != wasOverlay || m_side != wasSide) emit mappingChanged();

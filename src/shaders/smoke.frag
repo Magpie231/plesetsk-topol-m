@@ -20,8 +20,11 @@ layout(std140, binding = 0) uniform buf {
     float time;
     vec4 lightDir;       // towards the fireball in slice space: right, up, towards the viewer
     vec4 lightCol;       // fireball radiance (from the LUT)
-    vec4 ambientCol;     // overcast sky radiance
-    float coldU;         // LUT coordinate of cooled smoke
+    vec4 skyTop;         // zenith sky radiance from P00_sky; a = ambient gain
+    vec4 skyHorizon;     // horizon sky radiance from P00_sky
+    vec4 smokeAlbedo;    // neutral grey leaning to the LUT's smoke end
+    float fireScatter;   // share of the fireball's light scattered towards the camera
+    float emissiveGain;
     float lutPeak;
 };
 layout(binding = 1) uniform sampler2D rlt;    // right, left, top, density
@@ -65,16 +68,17 @@ void main()
     vec3 L = normalize(vec3(cr * lightDir.x - sr * lightDir.y, sr * lightDir.x + cr * lightDir.y, lightDir.z));
     vec3 w2 = L * L;
     float fire = w2.x * (L.x > 0.0 ? A.r : A.g) + w2.y * (L.y > 0.0 ? A.b : B.r) + w2.z * (L.z > 0.0 ? B.b : B.g);
-    float skyLight = 0.55 * A.b + 0.15 * (A.r + A.g + B.b);      // overcast: mostly from above
 
-    vec3 cold = texture(lut, vec2(coldU, 0.5)).rgb * lutPeak;    // cooled smoke as the reference shows it
-    float coldY = max(dot(cold, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
-    vec3 scatter = cold / coldY;                                 // its chromaticity, as a scattering tint
-    vec3 colour = cold * (0.55 + 0.9 * skyLight) * (ambientCol.rgb / max(ambientCol.a, 1e-4))
-                + scatter * lightCol.rgb * fire * lit * 0.5;
+    // Cooled smoke has no colour of its own: it scatters what reaches it
+    // (CONTRACT 3.1, v1.10). The overcast sky arrives through the top map
+    // (zenith) and the side and front maps (horizon); the fireball arrives
+    // through the map facing it. The albedo is a neutral grey leaning to the
+    // thermal LUT's smoke end; both sky colours are measured from P00_sky.
+    vec3 skyIn = skyTop.rgb * A.b + skyHorizon.rgb * (A.r + A.g + B.b) / 3.0;
+    vec3 colour = smokeAlbedo.rgb * (skyIn * skyTop.a + lightCol.rgb * fire * lit * fireScatter);
     // Incandescent inner folds: the baked thermal age, pulled cold as the slice cools.
     float u = mix(1.0, B.a, heat);
-    colour += texture(lut, vec2(u, 0.5)).rgb * lutPeak * heat * (1.0 - B.a) * 1.4;
+    colour += texture(lut, vec2(u, 0.5)).rgb * lutPeak * heat * (1.0 - B.a) * emissiveGain;
 
     float a = density * alpha;
     fragColor = vec4(colour * a, a) * qt_Opacity;

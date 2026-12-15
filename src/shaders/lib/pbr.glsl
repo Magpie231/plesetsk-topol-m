@@ -55,7 +55,11 @@ vec3 sphereLight(vec3 P, vec3 N, vec3 V, vec4 light, vec3 radiance, vec3 base, f
     vec3 diffuse = base * (1.0 - metal) / PI * (1.0 - F);
     // A reflection is never brighter than the light it reflects: bound the
     // highlight by the source radiance times the Fresnel reflectance.
-    vec3 highlight = min(radiance * solid * spec * NdotLs, radiance * F);
+    // The representative point may lie up to one sphere radius off the centre.
+    // Once the centre is behind the surface, only the part of the sphere still
+    // above its horizon can reflect: none when the whole sphere is below.
+    float above = smoothstep(-sr, 0.0, dot(N, L));
+    vec3 highlight = min(radiance * solid * spec * NdotLs, radiance * F) * above;
     return radiance * solid * diffuse * NdotL + highlight;
 }
 

@@ -5,9 +5,11 @@
 #include "assets.h"
 #include "scene.h"
 #include "sequence.h"
+#include <QHash>
 #include <QMatrix4x4>
 #include <QObject>
 #include <QTimer>
+#include <QVector3D>
 #include <QVariantMap>
 #include <functional>
 
@@ -29,6 +31,7 @@ public:
         int debugView = 0;
         double idleHz = 10;          // micro-life redraw rate; the motion is far below one pixel per step
         double fixedIdleTime = -1;   // >= 0: freeze the micro-life clock (offline stills)
+        QHash<QString, double> tune; // calibration overrides of the look constants (--tune)
     };
     SceneBridge(Sequence *seq, const ptm::Assets *assets, const Options &opt, QObject *parent = nullptr);
 
@@ -45,6 +48,12 @@ public:
     void startIdleClock();           // live surfaces only
     static QMatrix4x4 mat(const ptm::M3 &m, bool homography = true);
     const ptm::Lid &lid() const { return m_lid; }
+    const ptm::Hull &hull() const { return m_hull; }
+    const ptm::Sabots &sabots() const { return m_sabots; }
+    const ptm::Camera &camera() const { return m_cam; }
+    // Gate G.4, runtime half: replace every light by one emitter-sized sphere
+    // at this camera-space position (intensity 1 = the emitter at C10).
+    void setLightOverride(bool on, const ptm::V3 &posCam = {}, double intensity = 1.0, bool bounce = true);
     // GUI-thread cost of one tick: computing the state and re-evaluating the QML bindings.
     struct Cost { double meanMs = 0, maxMs = 0; int maxTick = 0; int ticks = 0; };
     Cost cost() const { return m_cost; }
@@ -62,6 +71,7 @@ signals:
 
 private:
     void buildStage();
+    double tune(const char *name, double fallback) const;
     void updateFrame();
     void updateTrigger();
     void animate();
@@ -85,5 +95,9 @@ private:
     QTimer m_idleTimer, m_animTimer;
     std::function<void()> m_clack;
     Cost m_cost;
+    bool m_lightOverride = false, m_bounce = true;
+    ptm::V3 m_lightOverridePos;
+    double m_lightOverrideIntensity = 1;
+    QVector3D m_fogColour;
     qint64 m_costSumNs = 0;
 };

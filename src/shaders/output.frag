@@ -26,8 +26,11 @@ layout(std140, binding = 0) uniform buf {
 };
 layout(binding = 1) uniform sampler2D scene;
 layout(binding = 2) uniform sampler2D bloom;
-layout(binding = 3) uniform sampler2D noise;
-layout(binding = 4) uniform sampler2D flow;      // curl flow map; any texture when hazePx is 0
+// Order matters here. With the dither noise at binding 3 and the flow map at
+// 4, both samplers read the flow map (measured by reading each one back,
+// WO-016; cause not found); in this order each reads its own texture.
+layout(binding = 3) uniform sampler2D flow;      // curl flow map; any texture when hazePx is 0
+layout(binding = 4) uniform sampler2D noise;
 
 vec4 tent(sampler2D s, vec2 uv, vec2 t)
 {
@@ -122,7 +125,9 @@ void main()
     // Spatiotemporal blue noise: R2 offset per tick, triangular PDF, one LSB
     // of the output depth, applied in the display-encoded domain.
     vec2 r2 = fract(tick * vec2(0.7548776662466927, 0.5698402909980532));
-    vec2 nuv = (floor(qt_TexCoord0 * resolution) + floor(r2 * 256.0) + 0.5) / 256.0;
+    // Wrapped here, not by the sampler: the tile must repeat whatever wrap
+    // mode the texture ends up with.
+    vec2 nuv = (mod(floor(qt_TexCoord0 * resolution) + floor(r2 * 256.0), 256.0) + 0.5) / 256.0;
     vec4 u = texture(noise, nuv) * 2.0 - 1.0;
     vec4 tpdf = sign(u) * (1.0 - sqrt(max(1.0 - abs(u), 0.0)));
     float lsb = 1.0 / (exp2(bitDepth) - 1.0);

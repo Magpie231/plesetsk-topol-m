@@ -66,6 +66,9 @@ public:
 public slots:
     void start();                 // click 2; ignored while a sequence is running
     void setTick(int tick);       // offline mode
+    // Test hook (Phase 6 determinism): block the GUI thread once for `ms` when the
+    // run reaches `tick`, then report where the next poll lands.
+    void injectStall(int tick, int ms) { m_stallTick = tick; m_stallMs = ms; }
 
 signals:
     void tickChanged();
@@ -83,5 +86,7 @@ private:
     qint64 m_t0 = 0, m_lastPoll = 0, m_maxGapNs = 0, m_lastRunNs = 0;
     int m_maxGapTick = 0;
     QList<Stall> m_stalls;
+    int m_stallTick = -1, m_stallMs = 0, m_stallFrom = -1;
+    qint64 m_stallEndNs = 0;
     QTimer m_timer;
 };

@@ -46,13 +46,13 @@ Item {
         property real intensity: root.showFire ? root.f.light : 0
         property real uEmitter: root.f.emitterU
         property real lutPeak: root.st.lutPeak
-        property real gain: 0.03
+        property real gain: root.st.spillGain
         property var lut: lutT
         fragmentShader: "qrc:/shaders/spill.frag.qsb"
     }
 
     ShaderEffect {
-        readonly property real half: 3.0 * root.f.emitterRadiusPx * root.k
+        readonly property real half: 3.0 * root.f.emitterRadiusPx * root.st.fireSize * root.k
         x: root.f.emitterPx.x * root.k - half; y: root.f.emitterPx.y * root.k - half
         width: 2 * half; height: 2 * half
         property real intensity: root.showFire ? root.f.light : 0
@@ -61,7 +61,7 @@ Item {
         property real uEdge: root.f.emitterU
         property real lutPeak: root.st.lutPeak
         property real time: root.f.time
-        property real gain: 1.0
+        property real gain: root.st.fireGain
         property var lut: lutT
         property var curl: curlT
         fragmentShader: "qrc:/shaders/fireball.frag.qsb"
@@ -84,8 +84,11 @@ Item {
             property real time: root.f.time
             property vector4d lightDir: p.lightDir
             property vector4d lightCol: root.f.emitterCol
-            property vector4d ambientCol: root.st.ambient
-            property real coldU: root.st.coldU
+            property vector4d skyTop: root.st.skyTop
+            property vector4d skyHorizon: root.st.skyHorizon
+            property vector4d smokeAlbedo: root.st.smokeAlbedo
+            property real fireScatter: root.st.fireScatter
+            property real emissiveGain: root.st.emissiveGain
             property real lutPeak: root.st.lutPeak
             property var rlt: rltT
             property var bbf: bbfT
