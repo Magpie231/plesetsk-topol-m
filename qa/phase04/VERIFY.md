@@ -1,0 +1,156 @@
+# Asset verification
+
+- PASS P00_sky_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P00_sky_ao — file checks
+- PASS P00_sky_height — file checks
+- PASS P00_sky_matid — file checks
+- PASS P00_sky_metal — file checks
+- PASS P00_sky_normal — file checks
+- PASS P00_sky_rough — file checks
+- PASS P00_sky_shadowcatch — file checks
+- PASS P01_pad_dormant_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P01_pad_dormant_ao — file checks
+- PASS P01_pad_dormant_height — file checks
+- PASS P01_pad_dormant_matid — file checks
+- PASS P01_pad_dormant_metal — file checks
+- PASS P01_pad_dormant_normal — file checks
+- PASS P01_pad_dormant_rough — file checks
+- PASS P01_pad_dormant_shadowcatch — file checks
+- PASS P02_pad_open_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P02_pad_open_ao — file checks
+- PASS P02_pad_open_height — file checks
+- PASS P02_pad_open_matid — file checks
+- PASS P02_pad_open_metal — file checks
+- PASS P02_pad_open_normal — file checks
+- PASS P02_pad_open_rough — file checks
+- PASS P02_pad_open_shadowcatch — file checks
+- PASS P03_lid_closed_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P03_lid_closed_ao — file checks
+- PASS P03_lid_closed_height — file checks
+- PASS P03_lid_closed_matid — file checks
+- PASS P03_lid_closed_metal — file checks
+- PASS P03_lid_closed_normal — file checks
+- PASS P03_lid_closed_rough — file checks
+- PASS P03_lid_closed_shadowcatch — file checks
+- PASS P04_lid_open125_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P04_lid_open125_ao — file checks
+- PASS P04_lid_open125_height — file checks
+- PASS P04_lid_open125_matid — file checks
+- PASS P04_lid_open125_metal — file checks
+- PASS P04_lid_open125_normal — file checks
+- PASS P04_lid_open125_rough — file checks
+- PASS P04_lid_open125_shadowcatch — file checks
+- PASS P05_lid_edge_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P05_lid_edge_ao — file checks
+- PASS P05_lid_edge_height — file checks
+- PASS P05_lid_edge_matid — file checks
+- PASS P05_lid_edge_metal — file checks
+- PASS P05_lid_edge_normal — file checks
+- PASS P05_lid_edge_rough — file checks
+- PASS P05_lid_edge_shadowcatch — file checks
+- PASS P06_hull_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P06_hull_ao — file checks
+- PASS P06_hull_height — file checks
+- PASS P06_hull_matid — file checks
+- PASS P06_hull_metal — file checks
+- PASS P06_hull_normal — file checks
+- PASS P06_hull_rough — file checks
+- PASS P06_hull_shadowcatch — file checks
+- PASS P07_sabot_1_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P07_sabot_1_ao — file checks
+- PASS P07_sabot_1_height — file checks
+- PASS P07_sabot_1_matid — file checks
+- PASS P07_sabot_1_metal — file checks
+- PASS P07_sabot_1_normal — file checks
+- PASS P07_sabot_1_rough — file checks
+- PASS P07_sabot_1_shadowcatch — file checks
+- PASS P07_sabot_2_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P07_sabot_2_ao — file checks
+- PASS P07_sabot_2_height — file checks
+- PASS P07_sabot_2_matid — file checks
+- PASS P07_sabot_2_metal — file checks
+- PASS P07_sabot_2_normal — file checks
+- PASS P07_sabot_2_rough — file checks
+- PASS P07_sabot_2_shadowcatch — file checks
+- PASS P07_sabot_3_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P07_sabot_3_ao — file checks
+- PASS P07_sabot_3_height — file checks
+- PASS P07_sabot_3_matid — file checks
+- PASS P07_sabot_3_metal — file checks
+- PASS P07_sabot_3_normal — file checks
+- PASS P07_sabot_3_rough — file checks
+- PASS P07_sabot_3_shadowcatch — file checks
+- PASS P07_sabot_4_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P07_sabot_4_ao — file checks
+- PASS P07_sabot_4_height — file checks
+- PASS P07_sabot_4_matid — file checks
+- PASS P07_sabot_4_metal — file checks
+- PASS P07_sabot_4_normal — file checks
+- PASS P07_sabot_4_rough — file checks
+- PASS P07_sabot_4_shadowcatch — file checks
+- PASS P07_sabot_5_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P07_sabot_5_ao — file checks
+- PASS P07_sabot_5_height — file checks
+- PASS P07_sabot_5_matid — file checks
+- PASS P07_sabot_5_metal — file checks
+- PASS P07_sabot_5_normal — file checks
+- PASS P07_sabot_5_rough — file checks
+- PASS P07_sabot_5_shadowcatch — file checks
+- PASS P08_toggle_housing_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P08_toggle_housing_ao — file checks
+- PASS P08_toggle_housing_emissive — file checks
+- PASS P08_toggle_housing_height — file checks
+- PASS P08_toggle_housing_matid — file checks
+- PASS P08_toggle_housing_metal — file checks
+- PASS P08_toggle_housing_normal — file checks
+- PASS P08_toggle_housing_rough — file checks
+- PASS P08_toggle_housing_shadowcatch — file checks
+- PASS P09_guard_closed_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P09_guard_closed_ao — file checks
+- PASS P09_guard_closed_height — file checks
+- PASS P09_guard_closed_matid — file checks
+- PASS P09_guard_closed_metal — file checks
+- PASS P09_guard_closed_normal — file checks
+- PASS P09_guard_closed_rough — file checks
+- PASS P09_guard_closed_shadowcatch — file checks
+- PASS P10_guard_open_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P10_guard_open_ao — file checks
+- PASS P10_guard_open_height — file checks
+- PASS P10_guard_open_matid — file checks
+- PASS P10_guard_open_metal — file checks
+- PASS P10_guard_open_normal — file checks
+- PASS P10_guard_open_rough — file checks
+- PASS P10_guard_open_shadowcatch — file checks
+- PASS P11_switch_thrown_albedo — largest halo components [0, 0, 0, 0] px
+- PASS P11_switch_thrown_ao — file checks
+- PASS P11_switch_thrown_height — file checks
+- PASS P11_switch_thrown_matid — file checks
+- PASS P11_switch_thrown_metal — file checks
+- PASS P11_switch_thrown_normal — file checks
+- PASS P11_switch_thrown_rough — file checks
+- PASS P11_switch_thrown_shadowcatch — file checks
+- PASS bluenoise_256 — seam PASS (1 cells)
+- PASS curl_flow — seam PASS (1 cells)
+- PASS curl_height — seam PASS (1 cells)
+- PASS sixway_BBF — seam PASS (24 cells)
+- PASS sixway_RLT — seam PASS (24 cells)
+- PASS sixway_density — seam PASS (24 cells)
+- PASS sixway_emissive — seam PASS (24 cells)
+- PASS thermal_lut — file checks
+- PASS G.4 P00_sky — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P01_pad_dormant — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P02_pad_open — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P03_lid_closed — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P04_lid_open125 — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P05_lid_edge — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P06_hull — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P07_sabot_1 — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P07_sabot_2 — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P07_sabot_3 — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P07_sabot_4 — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P07_sabot_5 — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P08_toggle_housing — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P09_guard_closed — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P10_guard_open — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS G.4 P11_switch_thrown — 72 azimuths × 3 elevations, rear rise 0.00000%
+- PASS Phase 4 file audit, 0 failures
