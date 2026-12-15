@@ -35,6 +35,12 @@ def decode(a):
 def halo(rgba, sheet):
     """Row-major 2x2 sheet. Measure before quantising to display bytes."""
     maximum = np.iinfo(rgba.dtype).max
+    h, w = rgba.shape[:2]
+    # Opaque interiors pass their own reference exactly. Pure background
+    # outside a padded subject rectangle cannot introduce a component.
+    left, top, width, height = cv2.boundingRect(rgba.any(2).astype(np.uint8))
+    x0, y0 = max(0, left-3), max(0, top-3)
+    rgba = rgba[y0:top+height+3, x0:left+width+3]
     a = rgba[..., 3]
     band = cv2.dilate(((a > 0) & (a < maximum)).astype(np.uint8),
                       np.ones((5, 5), np.uint8)).astype(bool)
@@ -43,7 +49,6 @@ def halo(rgba, sheet):
         indices = distance_transform_edt(a != maximum, return_distances=False, return_indices=True)
         fg = display(rgba[indices[0][band], indices[1][band], :3]/maximum) @ LUMA
         del indices
-    h, w = a.shape
     canvas = np.empty((2*h, 2*w, 3), dtype=np.uint8)
     rgb = rgba[..., :3].astype(np.float32)/maximum
     inv = 1-a[..., None].astype(np.float32)/maximum
@@ -51,15 +56,17 @@ def halo(rgba, sheet):
     for i, bg in enumerate(BACKGROUNDS):
         frame = display(rgb + inv * decode(bg).astype(np.float32))
         y, x = (i//2)*h, (i%2)*w
-        canvas[y:y+h, x:x+w] = np.rint(frame*255).astype(np.uint8)
-        bad = np.zeros((h, w), np.uint8)
+        tile = canvas[y:y+h, x:x+w]
+        tile[:] = np.rint(bg*255).astype(np.uint8)
+        tile[y0:y0+a.shape[0], x0:x0+a.shape[1]] = np.rint(frame*255).astype(np.uint8)
+        bad = np.zeros(a.shape, np.uint8)
         if band.any():
             observed = frame[band] @ LUMA
             bad[band] = ((observed < np.minimum(fg, bg @ LUMA)-2/255) |
                          (observed > np.maximum(fg, bg @ LUMA)+2/255))
         stats = cv2.connectedComponentsWithStats(bad, connectivity=8)[2]
         worst.append(int(stats[1:, cv2.CC_STAT_AREA].max(initial=0)))
-    save_png(sheet, canvas)
+    save_png(sheet, canvas, compression=1)
     require(max(worst) < 4, f"halo component areas {worst} px")
     return worst
 
@@ -187,7 +194,7 @@ def unique(pairs):
     return result
 
 
-def verify(manifest, out, phase=4, trial=None):
+def verify(manifest, out, phase=4, trial=None, raw=None, complete=False):
     root = manifest.parent
     report, errors = [], []
 
@@ -200,6 +207,10 @@ def verify(manifest, out, phase=4, trial=None):
         entries = doc["assets"]
         require(isinstance(entries, list) and entries, "empty asset list")
         ids, files, names, masks = set(), set(), set(), {}
+        raw = raw or (root.parent/"raw_plates" if (root.parent/"raw_plates").is_dir()
+                      else ROOT/"assets/raw_plates")
+        upstream = None
+        verified_sources = set()
         for e in entries:
             try:
                 validate_entry(e, phase)
@@ -222,12 +233,20 @@ def verify(manifest, out, phase=4, trial=None):
                         detail = "plate file checks"
                     else:
                         if re.match(r"^[PK]\d\d(?:_|$)", e["source"]):
-                            raw = root.parent/"raw_plates"
-                            upstream = json.loads((raw/"MANIFEST.json").read_text())["assets"]
-                            matches = [p for p in upstream if e["source"] in (p["id"], Path(p["file"]).stem)]
-                            require(len(matches) == 1 and matches[0]["role"] != "look_target_only",
-                                    "invalid source plate")
-                            checked_file(raw, matches[0]["file"], matches[0]["sha256"])
+                            if upstream is None:
+                                rows = json.loads((raw/"MANIFEST.json").read_text())["assets"]
+                                upstream = {p["id"]: p for p in rows}
+                            name = e["source"]
+                            expected = {name, name+"_white"} if name in PAIRS else {name}
+                            require(set(e["raw_sha256"]) == expected, "incorrect source plates")
+                            for source in expected:
+                                record = upstream[source]
+                                require(record["role"] == "raw_plate" and
+                                        record["sha256"] == e["raw_sha256"][source],
+                                        "invalid source plate")
+                                if source not in verified_sources:
+                                    checked_file(raw, record["file"], record["sha256"])
+                                    verified_sources.add(source)
                         detail = processed(path, pixels, e, out)
                 report.append(f'PASS {e["id"]} — {detail}')
             except Exception as exc:
@@ -241,6 +260,12 @@ def verify(manifest, out, phase=4, trial=None):
                 black, white = masks[name], masks[name+"_white"]
                 check_pair(black, white, exact=name == "P06_hull")
                 report.append(f"PASS {name} companion alignment")
+        if phase == 4:
+            from verify_pbr import check_inventory, verify_stacks, verify_smoke
+            if complete:
+                check_inventory(e["file"] for e in entries)
+            verify_smoke(root, entries)
+            report.extend(verify_stacks(root, doc))
         unknown = []
         for path in root.rglob("*"):
             if not path.is_file() or path == manifest or path.name == ".gitkeep":
@@ -265,7 +290,9 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--audit-phase2", action="store_true")
     mode.add_argument("--audit-phase3", action="store_true")
+    mode.add_argument("--complete", action="store_true", help="Require the full Phase 4 inventory")
     parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--raw-dir", type=Path)
     parser.add_argument("--trial-sum", type=Path)
     parser.add_argument("--out-dir", type=Path)
     args = parser.parse_args()
@@ -275,4 +302,4 @@ if __name__ == "__main__":
         base = args.out_dir
     manifest = args.manifest or base/"MANIFEST.json"
     raise SystemExit(0 if verify(manifest, args.out_dir or ROOT/"qa/phase04", phase,
-                                args.trial_sum) else 1)
+                                args.trial_sum, args.raw_dir, args.complete) else 1)

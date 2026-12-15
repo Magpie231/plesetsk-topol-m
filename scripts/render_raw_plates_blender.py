@@ -1467,7 +1467,7 @@ def coverage_pass(name):
     stable_png(Path(scene.render.filepath))
 
 
-def build(name):
+def compose(name):
     key = name[:3]
     reset(key)
     if key == "P00":
@@ -1487,6 +1487,11 @@ def build(name):
         ribbons(int(name[-1]))
     else:
         raise ValueError(key)
+
+
+def build(name):
+    compose(name)
+    key = name[:3]
     if lit and args.bands and not args.preview:
         key_bands(name)
         return

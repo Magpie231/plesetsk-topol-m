@@ -3,6 +3,7 @@
 from contextlib import redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -84,9 +85,10 @@ class Bakers(TemporaryFiles):
 
     def test_real_register_when_available(self):
         samples = lut.block("samples")["samples"]
-        if not all((lut.FRAMES/f"{e['frame']:05d}.png").exists() for e in samples[:6]):
+        frames = Path(os.environ.get("PHASE04_FRAMES", lut.FRAMES))
+        if not all((frames/f"{e['frame']:05d}.png").exists() for e in samples[:6]):
             self.skipTest("extract Phase 1 frames to test real media")
-        records, fit = lut.collect(lut.FRAMES)
+        records, fit = lut.collect(frames)
         self.assertEqual(len(records), 6)
         self.assertEqual(set(fit), {"R02", "R04", "R05"})
         self.assertFalse(records[0]["used_for_fit"])

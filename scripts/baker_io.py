@@ -36,15 +36,15 @@ def read_png(path):
     return pixels
 
 
-def save_png(path, image):
+def save_png(path, image, *, compression=6):
     require(image.dtype in (np.uint8, np.uint16), f"bad depth for {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     if image.ndim == 3:
         image = cv2.cvtColor(image, cv2.COLOR_RGBA2BGRA if image.shape[2] == 4 else cv2.COLOR_RGB2BGR)
-    require(cv2.imwrite(str(path), image, [cv2.IMWRITE_PNG_COMPRESSION, 6]), str(path))
+    require(cv2.imwrite(str(path), image, [cv2.IMWRITE_PNG_COMPRESSION, compression]), str(path))
 
 
-def register(out, tool, records):
+def register(out, tool, records, *, metadata=None):
     """Merge a single baker's products, retaining other bakers' entries."""
     path = out / "MANIFEST.json"
     manifest = json.loads(path.read_text()) if path.exists() else {"schema": 1, "assets": []}
@@ -57,6 +57,8 @@ def register(out, tool, records):
             transfer="linear", alpha="none", blend="n/a", role=role, source=source,
             phase=4, tool=Path(tool).name, version="1.0", upscale_factor=1.0,
             tileable=tileable, sidecars={s: sha(out / s) for s in sidecars})
+        if metadata:
+            entries[filename].update(metadata[filename])
     manifest["assets"] = [entries[k] for k in sorted(entries)]
     save_json(path, manifest)
 
