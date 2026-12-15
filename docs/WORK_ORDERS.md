@@ -22,11 +22,12 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-002](#wo-002) | Fable | 1 (Audit) | **DONE** | `phase01/reference-lock` | WO-001 | Independent Phase 1 audit (`qa/phase01/AUDIT.md`, `fa84642`) |
 | [WO-003](#wo-003) | Lead (`Magpie231`) | 2A | **DONE** | `phase02/audio-stems` | Phase 1 | Mastered 48 kHz PipeWire foley stems (`a01`–`a06`, `1494024`, −2.10 dBTP, Phase 2 signed off) |
 | [WO-004](#wo-004) | Gemini (Neon) | 2B | **DONE** | `phase02/motion-studies` | Phase 1 | Isolated smoke (`M01`) & sabot (`M02`) 1080p60 studies (`b07bdf7`, Phase 2 signed off) |
-| [WO-005](#wo-005) | **Astra 6.3** (v1.8) | 3 | **IN_REVIEW** | `phase03/raw-plates` | Phase 1 | Native 4K (`3840×2160` 16-bit) Cycles plates `P00`–`P11` (+ 7 `_white` pairs) + `K00` (`5ebb4bd`, 0 verifier failures, ΔE00 0.69–2.46) — awaiting Fable audit |
+| [WO-005](#wo-005) | **Astra 6.3** (v1.8) | 3 | **DONE** | `phase03/raw-plates` | Phase 1 | Cycle-1 native 4K Cycles plates (`5ebb4bd`); audited by Fable (`bf67de6`), polish moved to `WO-005B` |
+| [WO-005B](#wo-005b) | **Astra 6.3** | 3 (Polish, **P1**) | **OPEN** | `phase03/raw-plates` | WO-009 | Address Fable audit `F-1`–`F-9`: photoreal concrete/foliage, edge-on `P05`, stage-scale `P06` + `P06_hull_white`, `P00` horizon, foreground left mast, detailed `P02` shaft |
 | [WO-006](#wo-006) | **Astra 6.3** | 4 (Prep) | **DONE** | `phase04/prep-bakers` | Phase 1 | Bakers (`bake_bluenoise`, `bake_curl`, `bake_lut`) & `verify_assets.py` merged to `main` (`a5e8646`, 13/13 tests pass) |
 | [WO-007](#wo-007) | Fable | 5 (Prep) | **DONE** | `phase05/wayland-scaffold` | Phase 1 | Qt6/LayerShellQt/HDR scaffold, `CUES(t)` parser, `tools/snap-stage.sh`, KWin capture spike merged to `main` (`575bff7`; D-1–D-4 codified in v1.7) |
 | [WO-008](#wo-008) | **Astra 6.3** | 2 (Audit) | **DONE** | `phase02/audit` | WO-003, WO-004 | Independent Phase 2 audit (`qa/phase02/AUDIT.md`, `7695a56`) — PASS, merged & signed off |
-| [WO-009](#wo-009) | **Fable** | 3 (Audit, **P1**) | **OPEN** | `phase03/audit` | WO-005 | Independent Phase 3 audit (`qa/phase03/AUDIT.md`) covering `phase03/raw-plates` (`5ebb4bd`) |
+| [WO-009](#wo-009) | **Fable** | 3 (Audit) | **DONE** | `phase03/audit` | WO-005 | Independent Phase 3 Cycle-1 audit (`qa/phase03/AUDIT.md`, `bf67de6`) — measurable PASS + findings `F-1`–`F-9` |
 
 ---
 
@@ -100,7 +101,7 @@ Push `phase02/motion-studies` with `MANIFEST.json` and local sha256 verification
 - **Assignee:** **Astra 6.3** *(delegated under CONTRACT v1.6; **unblocked under CONTRACT v1.8 via Blender 5.2.3 LTS headless Cycles**)*
 - **Auditor:** **Fable** *(per CONTRACT v1.6 Owner ≠ Auditor rule)*
 - **Phase:** Phase 3 — Native 4K Shadowless `#000000` Matte Plates & Master Key Art
-- **Status:** `IN_REVIEW` (`5ebb4bd` on `phase03/raw-plates`, Lead visual QA & `verify_assets.py --audit-phase3` passed; awaiting Fable's independent Phase 3 audit under `WO-009`)
+- **Status:** `DONE` (`5ebb4bd` Cycle-1 audited by Fable `bf67de6`; Lead accepted Option 1 polish under **`WO-005B`** before final Phase 3 sign-off)
 - **Base / Branch:** `main` (`33341fa`+) → `phase03/raw-plates` *(rebase onto latest `main` before committing)*
 - **Allowed Paths:** `assets/raw_plates/`, `scripts/` *(reproducible Blender `bpy` generator script, e.g. `scripts/render_raw_plates_blender.py`)*, `qa/phase03/REPORT.md`
 - **Governing Specs:** `CONTRACT.md` §4.3, §4.4, §4.5, §5.3 (v1.5), §5.4 (Ban #1, #2, #5, #6), §9.1–§9.2, §11 (v1.8); `QA_GATES.md` Phase 3
@@ -244,9 +245,9 @@ While Phases 2–4 assets are in production, build and verify the zero-asset run
 ---
 
 ## WO-009
-- **Assignee:** **Fable** (Independent Auditor, **Priority 1**)
+- **Assignee:** **Fable** (Independent Auditor)
 - **Phase:** Phase 3 — Independent Audit (`qa/phase03/AUDIT.md`)
-- **Status:** `OPEN`
+- **Status:** `DONE` (`bf67de6` on `phase03/audit` — all measurable gates PASS, 23/23 P-plates re-rendered byte-identical; findings `F-1`–`F-9` dispatched to Astra under `WO-005B`, after which Fable will run a quick delta re-audit)
 - **Base / Branch:** `main` → `phase03/audit`
 - **Allowed Paths:** `qa/phase03/AUDIT.md` (append-only; do **NOT** modify `assets/raw_plates/`, `scripts/`, `docs/`, or `qa/phase03/REPORT.md`)
 - **Audited Commit:** `origin/phase03/raw-plates` @ `5ebb4bd` (base `a0045cb`, CONTRACT v1.8)
@@ -264,3 +265,39 @@ While Phases 2–4 assets are in production, build and verify the zero-asset run
    - Verify `K00` matches peak-ignition look targets (`R01`, `R03`/`L07`, `R05`/`L08`, `L06` wet-puddle streaks, 5 sabots) and is tagged `look_target_only`.
    - Confirm G.1 strict ownership compliance across `a0045cb..5ebb4bd` (only `assets/raw_plates/`, `scripts/`, `qa/phase03/REPORT.md` touched) and G.9 cleanliness.
 3. Write `qa/phase03/AUDIT.md` with independent command outputs, spot-check findings (including honest visual fidelity notes for Phase 4–5), explicit Pass/Fail verdicts for every Phase 3 gate item, and your Auditor sign-off citing commit `5ebb4bd`. Commit and push `phase03/audit` to `origin`.
+
+---
+
+## WO-005B
+- **Assignee:** **Astra 6.3** (**Priority 1**)
+- **Auditor:** **Fable** (delta re-audit once pushed)
+- **Phase:** Phase 3 Polish — Remediation of Fable Audit Findings (`F-1`–`F-9`)
+- **Status:** `OPEN`
+- **Base / Branch:** `phase03/raw-plates` (`5ebb4bd`) — continue committing on `phase03/raw-plates`
+- **Allowed Paths:** `assets/raw_plates/`, `scripts/`, `qa/phase03/REPORT.md`
+- **Reference Audit:** `origin/phase03/audit:qa/phase03/AUDIT.md` (`bf67de6`)
+
+### Lead Rulings & Required Fixes (on `5ebb4bd`)
+Your Cycle-1 plates passed every measurable gate and re-rendered byte-identically in 35 s. Before Lead signs off Phase 3, apply one focused polish pass resolving Fable's audit findings:
+
+1. **`F-1` — Photorealism upgrade (`P01`, `P02`, `P03`–`P05`, `P08`):**
+   - **Concrete apron (`P01`/`P02`):** Replace the uniform square slab grid with **irregular poured concrete sections** matching `S01 f0000` (wide irregular apron joints, hairline tar/expansion cracks, multi-scale damp mottling, fine mineral aggregate grain, subtle oil/rust staining around anchor plates, and irregular puddle patches matching `L04`/`L05`).
+   - **Treeline (`A09`) & grass verge:** Replace flat-shaded triangular tree cones with **denser, organic, irregular birch & spruce foliage silhouettes** (fine ragged leaf clusters / pine boughs, richer natural colour variation across muted ochre, olive, gold, pale birch bark, and dark conifer shadow pockets matching `S01 f0000` & `L03`) plus an irregular natural dry-autumn grass/weed/soil verge along the concrete edge (no uniform geometric grass spikes).
+   - **Hardware micro-detail (`P03`–`P05`, `A08`, `P08`):** Add realistic surface weathering, micro-bevels, weld/bolt wear, and fine directional steel grain (strictly flat diffuse albedo, zero baked shadows/specular, zero text).
+2. **`F-2` — `P05_lid_edge` true ~90° edge-on transition pose:**
+   - Re-render `P05_lid_edge` as the actual thin **~90° edge-on armored lid thickness strip** seen from the S01 camera along `A02` (edge rim thickness, seal flange, and hinge knuckle — not an oblique 501-px-wide underside view).
+3. **`F-3` & `F-4` — Stage-scale `P06_hull` + pixel-aligned `P06_hull_white` companion:**
+   - Render `P06_hull` at **true native stage scale (`~303 px` first-stage diameter matching `162.9 px/m × 1.86 m`, full length `~3,698 px` on a portrait native canvas such as `2160 × 3840`, `upscale_factor = 1.0`)**.
+   - Deliver pixel-aligned **`P06_hull_white.png`** (same camera/mesh/seed, world background `#000000` → `#FFFFFF`, `0 px` silhouette difference) so Phase 4 can extract clean two-background alpha on the near-black hull. Update `scripts/verify_assets.py` / `scripts/audit_inputs.py` so `P06_hull` + `P06_hull_white` is verified alongside the other 7 pairs (8 pairs total).
+4. **`F-5` — `P00_sky` lower horizon gradient:**
+   - Hold the lower half of `P00_sky` smoothly around `L02` (`[175, 173, 180]`) across the treeline horizon (`y = 0.45–0.60`), rather than darkening down to `(118, 116, 121)` at the bottom edge.
+5. **`F-8` — Foreground left lightning mast (`A04`):**
+   - Place the left lattice mast in front of the treeline (matching `S01 f0000`) so its base at `A04` left is visible in front of the trees, not occluded behind foliage.
+6. **`F-9` — Detailed `P02_pad_open` silo shaft interior:**
+   - Model visible **recessed olive-green cylindrical concrete/steel collar walls, stepped inner canister rim, latch brackets, and concentric flange detail** inside `P02`'s open silo opening (matching `S01 f0180`) instead of flat near-black, so Phase 7 relighting has real interior geometry.
+7. **`F-6` — `K00_master_key_art` (optional / time-boxed):**
+   - `K00` is `look_target_only` and already passed `L06`/`R07` ΔE00. If you can also refine `K00` cleanly (denser dark-ochre upper smoke cap and open lid extending off the left edge at `142.3°` like `S01`) in reasonable time, include it; otherwise retain `5ebb4bd`'s `K00` and document that explicitly in `qa/phase03/REPORT.md`.
+
+### Verification & Handoff
+- Re-run `scripts/verify_assets.py --audit-phase3` (**0 failures**, 25 plates + 8 companion pairs), `scripts/phase03_proof.py`, `scripts/phase01_look.py --frame 0 --capture <idle.png> --transfer srgb` (`L01`–`L05` ΔE00 ≤ 6), `scripts/test_phase04_bakers.py -v`, and confirm byte-identical P-plate rerenders.
+- Append a `WO-005B` remediation summary to `qa/phase03/REPORT.md`, commit, and push `phase03/raw-plates` to `origin`.
