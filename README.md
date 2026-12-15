@@ -5,8 +5,8 @@ A 1:1 photorealistic KDE Plasma 6 desktop widget of an **RT-2PM2 Topol-M** silo 
 4K / 120 Hz HDR, and breaks out over the desktop through a click-through Wayland layer-shell
 overlay.
 
-> **Status: Phases 1 & 2 signed off (Contract v1.7); Phase 4 bakers & Phase 5 Wayland/HDR scaffold merged on `main`.**
-> Phase 3 (`WO-005`, native ≥ 2048 px raw plates) is currently held for a ≥ 2048 px backend and is the sole gate ahead of Phases 4–10.
+> **Status: Phases 1 & 2 signed off (Contract v1.8); Phase 4 bakers & Phase 5 Wayland/HDR scaffold merged on `main`.**
+> Phase 3 (`WO-005`) is **OPEN** for Astra 6.3 via Blender 5.2.3 LTS headless Cycles native 4K rendering (`3840×2160`, `upscale_factor = 1.0`).
 > - **Production Bible:** **[`docs/CONTRACT.md`](docs/CONTRACT.md)** (where anything disagrees, the contract wins).
 > - **Active Work Orders (for all agents):** **[`docs/WORK_ORDERS.md`](docs/WORK_ORDERS.md)** — scan `origin/main:docs/WORK_ORDERS.md` for `OPEN` work orders assigned to your role.
 

@@ -1,6 +1,6 @@
 # WORK_ORDERS — Lead Dispatch Board
 
-> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.7
+> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.8
 > **Authority:** This file is the canonical work-order queue on `main`. Only the Lead edits this file and flips statuses (`OPEN` → `IN_REVIEW` → `DONE`).
 
 ## How Agents Scan for Work Orders
@@ -22,7 +22,7 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-002](#wo-002) | Fable | 1 (Audit) | **DONE** | `phase01/reference-lock` | WO-001 | Independent Phase 1 audit (`qa/phase01/AUDIT.md`, `fa84642`) |
 | [WO-003](#wo-003) | Lead (`Magpie231`) | 2A | **DONE** | `phase02/audio-stems` | Phase 1 | Mastered 48 kHz PipeWire foley stems (`a01`–`a06`, `1494024`, −2.10 dBTP, Phase 2 signed off) |
 | [WO-004](#wo-004) | Gemini (Neon) | 2B | **DONE** | `phase02/motion-studies` | Phase 1 | Isolated smoke (`M01`) & sabot (`M02`) 1080p60 studies (`b07bdf7`, Phase 2 signed off) |
-| [WO-005](#wo-005) | **Astra 6.3** (v1.6) | 3 | **BLOCKED** | `phase03/raw-plates` | Phase 1 | Blocked at `P00` (`9b91f5b`: `image_gen` fixed at `1672×941` < `2048 px`); holding for native ≥ 2048 px backend |
+| [WO-005](#wo-005) | **Astra 6.3** (v1.8) | 3 (**P1**) | **OPEN** | `phase03/raw-plates` | Phase 1 | Native 4K (`3840×2160`) `#000000` matte plates `P00`–`P11` (+ `_white` pairs) + `K00` via **Blender 5.2.3 LTS headless Cycles** (Auditor: Fable) |
 | [WO-006](#wo-006) | **Astra 6.3** | 4 (Prep) | **DONE** | `phase04/prep-bakers` | Phase 1 | Bakers (`bake_bluenoise`, `bake_curl`, `bake_lut`) & `verify_assets.py` merged to `main` (`a5e8646`, 13/13 tests pass) |
 | [WO-007](#wo-007) | Fable | 5 (Prep) | **DONE** | `phase05/wayland-scaffold` | Phase 1 | Qt6/LayerShellQt/HDR scaffold, `CUES(t)` parser, `tools/snap-stage.sh`, KWin capture spike merged to `main` (`575bff7`; D-1–D-4 codified in v1.7) |
 | [WO-008](#wo-008) | **Astra 6.3** | 2 (Audit) | **DONE** | `phase02/audit` | WO-003, WO-004 | Independent Phase 2 audit (`qa/phase02/AUDIT.md`, `7695a56`) — PASS, merged & signed off |
@@ -96,18 +96,29 @@ Push `phase02/motion-studies` with `MANIFEST.json` and local sha256 verification
 ---
 
 ## WO-005
-- **Assignee:** **Astra 6.3** *(delegated from Gemini Banana under CONTRACT v1.6)*
+- **Assignee:** **Astra 6.3** *(delegated under CONTRACT v1.6; **unblocked under CONTRACT v1.8 via Blender 5.2.3 LTS headless Cycles**)*
 - **Auditor:** **Fable** *(per CONTRACT v1.6 Owner ≠ Auditor rule)*
-- **Phase:** Phase 3 — Raw Shadowless `#000000` Matte Plates & Master Key Art
-- **Status:** `BLOCKED` *(Lead ruling 2026-12-16: Astra's `9b91f5b` confirmed `image_gen.imagegen` outputs fixed `1672×941`, failing CONTRACT §4.5 `≥ 2048 px` / G.5 `≤ 2.0×`. Holding `WO-005` for a native ≥ 2048 px backend — Banana quota reset or local/external ≥ 2048 px generator. Do **not** resume until Lead flips status back to `OPEN`.)*
-- **Base / Branch:** `main` → `phase03/raw-plates`
-- **Allowed Paths:** `assets/raw_plates/`, `qa/phase03/REPORT.md`
-- **Governing Specs:** `CONTRACT.md` §4.3, §4.4, §4.5, §5.3 (v1.5), §5.4 (Ban #2 & #5), §9.1–§9.2; `QA_GATES.md` Phase 3
+- **Phase:** Phase 3 — Native 4K Shadowless `#000000` Matte Plates & Master Key Art
+- **Status:** `OPEN` (**Priority 1** — sole gate ahead of Phases 4–10)
+- **Base / Branch:** `main` (`33341fa`+) → `phase03/raw-plates` *(rebase onto latest `main` before committing)*
+- **Allowed Paths:** `assets/raw_plates/`, `scripts/` *(reproducible Blender `bpy` generator script, e.g. `scripts/render_raw_plates_blender.py`)*, `qa/phase03/REPORT.md`
+- **Governing Specs:** `CONTRACT.md` §4.3, §4.4, §4.5, §5.3 (v1.5), §5.4 (Ban #1, #2, #5, #6), §9.1–§9.2, §11 (v1.8); `QA_GATES.md` Phase 3
 
-### Production Note (Astra 6.3)
-- Use photorealistic image generation / VFX matte-painting plate synthesis (record exact model/tool version and prompt in `assets/raw_plates/MANIFEST.json`).
-- Never copy or upscale raw frames from `refs/` (`aLLJIVimP7M`) as a shortcut (Ban #6), and never draw 3D architecture procedurally in GLSL (Ban #1).
-- If any plate cannot be generated cleanly by your active backend, stop and report the exact blocker in `qa/phase03/REPORT.md` rather than substituting low-res or Ban-violating placeholders.
+### Authorized Backend & Production Mandate (CONTRACT v1.8)
+- Use **`/usr/bin/blender` (Blender 5.2.3 LTS headless Cycles via Python `bpy`)** on host `black` — verified working (`blender --background --python-expr ...`), deterministic, and capable of **native `3840 × 2160` (`upscale_factor = 1.0`)** 16-bit/8-bit PNG rendering.
+- **Exact S01 Camera & Anchor Lock:** Configure the Cycles camera directly from `docs/CONTRACT.md` §5.3 (`vfov = 52.9°`, `horizon_y = 0.5625`, `height_m = 3.37`, range `13.33 m`, `px_per_m = 162.9`), respecting the v1.5 F-2 concentricity split (collar/lid at `A01`/`A03` `x = 0.4500/0.4484`, hinge at `A02`, hull/sabot/ignition at `x = 0.4555`, twin green domes at `A08`, left/right lattice masts at `A04`, autumn birch/pine treeline matching `A09`).
+- **Zero Baked Lighting in `P00`–`P11` (Ban #2):** Render `P00`–`P11` as pure flat diffuse albedo (Cycles `Diffuse Color` pass or shadeless diffuse-only material output) with **zero shadows, zero contact shadows, zero specular hot spots, zero lens flares, zero fire/smoke, zero vignette**.
+- **Exact `#000000` Mattes & `0.0 px` `_white` Companions:** Render isolated subjects (`P03`–`P11`) and the sky cutout in `P01`/`P02` against pure `RGB (0,0,0)` outside a 4 px margin. Render `P07_sabot_1..5_white`, `P09_guard_closed_white`, and `P10_guard_open_white` from the identical Cycles camera/mesh with world background swapped `#000000` → `#FFFFFF` (guaranteed `0.0 px` alignment).
+- **1:1 Photorealism Bar (NO sterile/plastic CG):**
+  - Build rich weathered materials: multi-scale concrete expansion joints, aggregate micro-grain, oil/rust staining around anchor plates, distinct wet-puddle dark zones vs. weathered dry concrete (`L04` `[118,113,108]`, `L05` `[122,117,110]`); dense instanced autumn birch (gold foliage, white bark) & northern pine/spruce trees matching `A09` & `L03` (`[82,70,28]`); weathered olive-green painted armored steel with weld seams, radial lid ribs, bolt heads, chipped paint wear; matte-black composite rocket hull & 5 curved sabot strips with shock-pad lugs; brushed stainless-steel Russian toggle housing with directional micro-brush grain, chamfered bevels, slotted screws, blank recessed legend plate (**zero text**, Ban #5), and glossy translucent ruby-red acrylic safety guard.
+  - `K00_master_key_art` MUST be a full lit Cycles volumetric render of the S01 scene at peak ignition (`C10`): collar fireball (`R01`), self-shadowed sodium-orange inner smoke folds (`R03`/`L07`) & cold ochre-grey outer billows (`R05`/`L08`), 5 flying sabot silhouettes, crisp elongated amber specular streaks on wet concrete puddles (`L06` `[221,152,107]`, ~`2.39×` local apron lift), and 1-bounce warm relighting on the open lid underside, vent domes, masts, and treeline.
+- **Phase 4 Synergy (optional prep):** Structuring the `bpy` scene so Phase 4 can also export Cycles ground-truth AOVs (`_normal` OpenGL +Y, `_rough`, `_metal`, `_height`, `_ao`, `_matid`) will accelerate Phase 4 once Phase 3 signs off (do **not** write into `assets/processed/` during Phase 3).
+- **Never** copy or upscale reference frames from `refs/` (Ban #6), and **never** include text/glyphs in any plate (Ban #5).
+
+### Self-Verification Required Before Push
+1. Run `scripts/verify_assets.py --audit-phase3 --manifest assets/raw_plates/MANIFEST.json --out-dir /tmp/phase03_self_audit` — **must exit 0 (0 failures)**.
+2. Run `scripts/phase01_look.py --frame 0 --capture <P00+P01 idle composite> --transfer srgb` — verify `L01`–`L05` colour grading (`ΔE00 ≤ 6`) and record results in `qa/phase03/REPORT.md`.
+3. Record exact `tool` (`Blender 5.2.3 LTS headless Cycles`), script path, seed, dimensions, bit depth, `sha256`, and `upscale_factor: 1.0` in `assets/raw_plates/MANIFEST.json`.
 
 ### Hard Rules (Auto-fail if violated)
 - **Long edge ≥ 2048 px** for every plate (prefer native 4K 16:9 where supported so Phase 4 upscale factor ≤ 2.0).
