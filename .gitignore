@@ -1,0 +1,54 @@
+# ── Reference footage (never committed; see refs/README.md) ──────────────────
+refs/*.mp4
+refs/*.webm
+refs/*.mkv
+refs/*.mov
+refs/*.part
+refs/*.ytdl
+refs/frames/
+
+# ── Motion studies: binaries stay local, MANIFEST.json is tracked ─────────────
+assets/motion_studies/*.mp4
+assets/motion_studies/*.webm
+assets/motion_studies/*.mkv
+assets/motion_studies/*.mov
+
+# ── QA captures: reports (*.md) are tracked, large captures are not ──────────
+qa/*.mp4
+qa/*.png
+qa/**/*.mp4
+qa/**/*.mkv
+qa/**/*.png
+qa/**/*.exr
+qa/**/*.wav
+
+# ── Build artifacts & compiled shader cache ──────────────────────────────────
+build/
+build-*/
+*.qsb
+.qmlcache/
+*.qmlc
+*.jsc
+CMakeLists.txt.user*
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ── Editors / OS ─────────────────────────────────────────────────────────────
+*.swp
+*~
+.DS_Store
+.vscode/
+.idea/
+
+# Always keep directory placeholders
+!.gitkeep
