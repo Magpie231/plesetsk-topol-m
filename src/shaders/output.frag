@@ -16,10 +16,18 @@ layout(std140, binding = 0) uniform buf {
     float whiteScale;    // scRGB value of SDR reference white
     float bitDepth;      // output bits per channel, for the dither amplitude
     float tick;          // 120 Hz tick counter
+    float gain;          // 0 = dormant surface (fully transparent), 1 = live
+    vec2 impulse;        // micro-impulse, canvas px (sub-pixel; CONTRACT 8)
+    vec2 canvas;         // canvas size the pixel amounts refer to
+    vec4 shock;          // centre x, centre y, ring radius, ring width (canvas px)
+    float shockPx;       // peak radial displacement, <= 6 px (CONTRACT 3.4)
+    vec4 haze;           // origin x, origin y, reach px, time s
+    float hazePx;        // peak displacement, <= 2 px
 };
 layout(binding = 1) uniform sampler2D scene;
 layout(binding = 2) uniform sampler2D bloom;
 layout(binding = 3) uniform sampler2D noise;
+layout(binding = 4) uniform sampler2D flow;      // curl flow map; any texture when hazePx is 0
 
 vec4 tent(sampler2D s, vec2 uv, vec2 t)
 {
@@ -63,9 +71,36 @@ vec3 srgbEotf(vec3 c)
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
 
+// Where to read the scene for this output pixel. Only this surface's own
+// buffer is bent; nothing behind the surface can be (CONTRACT 3.4).
+vec2 displaced(vec2 uv)
+{
+    vec2 px = uv * canvas;
+    vec2 off = -impulse;
+    if (shockPx > 0.0) {
+        vec2 d = px - shock.xy;
+        float r = length(d);
+        float ring = exp(-pow((r - shock.z) / max(shock.w, 1.0), 2.0));
+        off -= (r > 1.0 ? d / r : vec2(0.0)) * shockPx * ring;
+    }
+    if (hazePx > 0.0) {
+        // Convective shimmer over the collar: flow noise carried upward.
+        vec2 d = (px - haze.xy) / max(haze.z, 1.0);
+        float mask = exp(-d.x * d.x * 2.5) * smoothstep(0.15, -0.2, d.y) * smoothstep(-2.4, -0.6, d.y);
+        vec2 n = texture(flow, px / 512.0 + vec2(0.0, haze.w * 0.9)).xy;
+        off += n * hazePx * mask;
+    }
+    return uv + off / canvas;
+}
+
 void main()
 {
-    vec4 s = texture(scene, qt_TexCoord0);
+    if (gain <= 0.0) {               // pre-created surface, dormant: alpha 0 (CONTRACT 5.1)
+        fragColor = vec4(0.0);
+        return;
+    }
+    vec2 suv = displaced(qt_TexCoord0);
+    vec4 s = texture(scene, suv);
     if (bloomK > 0.0)
         s = mix(s, tent(bloom, qt_TexCoord0, bloomTexel), bloomK);
 
@@ -74,9 +109,13 @@ void main()
         return;
     }
 
-    // Tone map the straight colour, then put the coverage back.
+    // Tone map the straight colour, then put the coverage back. Light that
+    // is only added (premultiplied alpha below its colour: fire, spill,
+    // bloom over nothing) has no coverage of its own, so its brightness
+    // stands in for it; ordinary pixels are unaffected (c = a).
     float a = clamp(s.a, 0.0, 1.0);
-    vec3 straight = a > 0.0 ? s.rgb / a : vec3(0.0);
+    float c = max(a, min(max(max(s.r, s.g), s.b), 1.0));
+    vec3 straight = c > 0.0 ? s.rgb / c : vec3(0.0);
     float h = transformMode > 0.5 ? max(headroom, 1.0) : 1.0;
     vec3 display = agx(straight / h) * h;          // display-linear, SDR white = 1
 
@@ -92,14 +131,15 @@ void main()
     // both encodings. Values above 1 keep their slope.
     vec3 over = max(display - 1.0, 0.0);
     vec3 enc = srgbOetf(display) + over;
-    vec4 outp = vec4(enc * a, a) + tpdf * lsb * step(1e-6, a);
+    float on = step(1e-6, c);
+    vec4 outp = vec4(enc * c, a) + tpdf * lsb * vec4(vec3(on), step(1e-6, a));
     outp = max(outp, vec4(0.0));
 
     if (encoding > 0.5) {            // extended linear sRGB swap chain
-        float oa = outp.a;
-        vec3 e = oa > 0.0 ? outp.rgb / oa : vec3(0.0);
+        float oc = max(outp.a, min(max(max(outp.r, outp.g), outp.b), 1.0));
+        vec3 e = oc > 0.0 ? outp.rgb / oc : vec3(0.0);
         vec3 lin = srgbEotf(min(e, vec3(1.0))) + max(e - 1.0, 0.0);
-        outp.rgb = lin * whiteScale * oa;
+        outp.rgb = lin * whiteScale * oc;
     }
     fragColor = outp * qt_Opacity;
 }

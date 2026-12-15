@@ -73,11 +73,14 @@ def reference_mix():
             pcm = pcm[: c["dur_ticks"] * PER_TICK]
             local = (start + np.arange(len(pcm))) / PER_TICK - c["tick"]
             gain = smooth(c["params"]["gain"], local, c["params"]["curve"])
-        elif c["id"] == "C16":
+        elif "audio_gain_db" in c["params"] or "audio_fade_ms" in c["params"]:
+            # Gated replay (C16): level and fade are read from the cue's params.
             pcm = pcm[: c["dur_ticks"] * PER_TICK]
             n = np.arange(len(pcm))
             edge = np.minimum(n, len(pcm) - 1 - n)
-            gain = 10 ** (-2 / 20) * np.where(edge < 2400, np.sin(0.5 * np.pi * edge / 2400) ** 2, 1.0)
+            fade = round(c["params"].get("audio_fade_ms", 0) * 48)
+            shape = np.where(edge < fade, np.sin(0.5 * np.pi * edge / max(fade, 1)) ** 2, 1.0)
+            gain = 10 ** (c["params"].get("audio_gain_db", 0) / 20) * shape
         parts.append((start, pcm * gain[: len(pcm), None]))
         onsets[c["id"]] = c["tick"] * PER_TICK
     first = min(0, min(s for s, _ in parts))
@@ -144,13 +147,10 @@ def on_time(rc, out, results, label):
         return
     ran, nominal, gap, tick = t
     check(0 <= ran - nominal <= 0.010, f"{label}: sequence ran {ran:.3f} s, nominal {nominal:.3f} s", results)
-    # Mapping the overlay at C00 and the side-flash surfaces at C09 (tick 1186)
-    # blocks the GUI thread for tens of milliseconds, with or without audio.
-    # Those two stalls are a known scaffold finding and are not counted here;
-    # a gap over two ticks anywhere else is.
-    mapping = tick <= 2 or 1184 <= tick <= 1188
-    note = " (surface mapping, not audio)" if mapping and gap > 16.7 else ""
-    check(gap <= 16.7 or mapping, f"{label}: longest visual clock gap {gap:.1f} ms after tick {tick}{note}", results)
+    # The transient surfaces are created and mapped at startup (CONTRACT 5.1,
+    # v1.9), so nothing is exempt: one tick is the limit at every tick,
+    # C00 and C09 included.
+    check(gap <= 8.34, f"{label}: longest visual clock gap {gap:.1f} ms after tick {tick} (limit 8.33 ms)", results)
 
 
 def load_float_wav(path):

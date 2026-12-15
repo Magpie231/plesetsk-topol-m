@@ -68,7 +68,11 @@ QImage placeholderNoise(quint32 seed)
 
 DitherNoise loadDitherNoise(const QString &repoRoot)
 {
-    const QString path = repoRoot + "/assets/processed/bluenoise_256.png";
+    return loadDitherNoiseFile(repoRoot + "/assets/processed/bluenoise_256.png");
+}
+
+DitherNoise loadDitherNoiseFile(const QString &path)
+{
     if (QFileInfo::exists(path)) {
         QImage img(path);
         if (img.width() == N && img.height() == N)

@@ -118,13 +118,13 @@ QList<Placement> planMix(const Timeline &t, const AudioBank &bank)
             // Shaped by the cue's own envelope, which ends at dur_ticks.
             p.cueGain = true;
             p.length = std::min(p.length, q.durTicks * kFramesPerTick);
-        } else if (q.id == "C16") {
-            // The lid closes to the same hydraulics, quieter and only for the
-            // length of the close. These two values come from the signed-off
-            // Phase 2 trial mix; they are not in the canonical cue block.
-            p.gain = std::pow(10.0, -2.0 / 20.0);
+        } else if (q.scalars.contains("audio_gain_db") || q.scalars.contains("audio_fade_ms")) {
+            // A gated replay (C16: the lid closes to the same hydraulics):
+            // level and edge fade come from the cue's own params
+            // (CONTRACT 8, v1.9 D-4), and it lasts only as long as the cue.
+            p.gain = std::pow(10.0, q.scalars.value("audio_gain_db", 0.0) / 20.0);
             p.length = std::min(p.length, q.durTicks * kFramesPerTick);
-            p.edgeFade = kSampleRate / 20;          // 50 ms
+            p.edgeFade = qint64(std::llround(q.scalars.value("audio_fade_ms", 0.0) * kSampleRate / 1000.0));
         }
         plan << p;
     }

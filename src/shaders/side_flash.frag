@@ -11,6 +11,7 @@ layout(std140, binding = 0) uniform buf {
     float intensity;   // emitter light envelope, 0 .. 1
     float kelvin;
     float reach;       // falloff length as a fraction of the output
+    vec4 lutColour;    // thermal LUT colour at the emitter's temperature; a = 0 when no LUT is loaded
 };
 
 vec3 blackbody(float T)
@@ -36,5 +37,9 @@ void main()
     float d = innerEdge.x > 0.5 ? uv.x : innerEdge.x < -0.5 ? 1.0 - uv.x
             : innerEdge.y > 0.5 ? uv.y : 1.0 - uv.y;
     float f = exp(-d / max(reach, 1e-3)) * clamp(intensity, 0.0, 1.0);
-    fragColor = vec4(blackbody(max(kelvin, 1700.0)) * f, f) * qt_Opacity;
+    // With assets the colour is the thermal LUT's (CONTRACT 3.2); the analytic
+    // blackbody is only the stand-in for a checkout without assets.
+    vec3 tint = lutColour.a > 0.5 ? lutColour.rgb / max(max(lutColour.r, lutColour.g), max(lutColour.b, 1e-4))
+                                  : blackbody(max(kelvin, 1700.0));
+    fragColor = vec4(tint * f, f) * qt_Opacity;
 }

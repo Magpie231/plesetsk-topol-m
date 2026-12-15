@@ -9,6 +9,7 @@ Q_LOGGING_CATEGORY(lcTex, "ptm.texture")
 
 namespace {
 QImage g_noise;
+const ptm::Assets *g_assets = nullptr;
 
 class RawSgTexture : public QSGTexture {
 public:
@@ -22,8 +23,12 @@ public:
     void commitTextureOperations(QRhi *rhi, QRhiResourceUpdateBatch *batch) override
     {
         if (m_tex || m_image.isNull()) return;
-        const bool isFloat = m_image.format() == QImage::Format_RGBA32FPx4_Premultiplied;
-        m_tex = rhi->newTexture(isFloat ? QRhiTexture::RGBA32F : QRhiTexture::RGBA8, m_image.size());
+        const bool isFloat = m_image.format() == QImage::Format_RGBA32FPx4_Premultiplied
+                             || m_image.format() == QImage::Format_RGBA32FPx4;
+        const bool isHalf = m_image.format() == QImage::Format_RGBA16FPx4
+                            || m_image.format() == QImage::Format_RGBA16FPx4_Premultiplied;
+        m_tex = rhi->newTexture(isFloat ? QRhiTexture::RGBA32F : isHalf ? QRhiTexture::RGBA16F : QRhiTexture::RGBA8,
+                                m_image.size());
         if (!m_tex->create()) {
             qCCritical(lcTex) << "cannot create texture" << m_image.size();
             return;
@@ -70,6 +75,7 @@ RawTexture::~RawTexture()
 }
 
 void RawTexture::setNoise(const ptm::DitherNoise &noise) { g_noise = widen(noise.image); }
+void RawTexture::setAssets(const ptm::Assets *assets) { g_assets = assets; }
 
 QImage RawTexture::widen(const QImage &rgba64)
 {
@@ -103,7 +109,18 @@ void RawTexture::setSource(const QString &s)
 {
     if (s == m_source) return;
     m_source = s;
-    m_image = s == QLatin1String("builtin:noise") ? g_noise : loadPremultiplied(s);
+    if (s == QLatin1String("builtin:noise")) {
+        m_image = g_noise;
+    } else if (s.startsWith(QLatin1String("asset:"))) {
+        m_image = g_assets ? g_assets->image(s.mid(6)) : QImage();
+        if (m_image.isNull()) {
+            // No asset: a single transparent texel keeps the shader valid.
+            m_image = QImage(1, 1, QImage::Format_RGBA8888_Premultiplied);
+            m_image.fill(Qt::transparent);
+        }
+    } else {
+        m_image = loadPremultiplied(s);
+    }
     setImplicitSize(m_image.width(), m_image.height());
     emit sourceChanged();
 }

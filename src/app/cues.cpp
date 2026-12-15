@@ -131,6 +131,16 @@ Timeline Timeline::load(const QString &docsDir)
                     bool ok = false;
                     const double d = QString::fromStdString(kv.second.as<std::string>()).toDouble(&ok);
                     if (ok) q.scalars.insert(name, d);
+                } else if (kv.second.IsSequence()) {
+                    QList<double> values;
+                    bool flat = kv.second.size() > 0;
+                    for (const auto &v : kv.second) {
+                        bool ok = false;
+                        const double d = v.IsScalar() ? QString::fromStdString(v.as<std::string>()).toDouble(&ok) : 0;
+                        if (!ok) { flat = false; break; }
+                        values << d;
+                    }
+                    if (flat) q.lists.insert(name, values);
                 }
             }
             t.m_cues << q;

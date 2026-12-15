@@ -3,6 +3,7 @@
 #pragma once
 #include "sequence.h"
 #include <QHash>
+#include <QMutex>
 #include <QObject>
 #include <QQmlEngine>
 #include <QQuickView>
@@ -13,6 +14,7 @@ struct SurfaceOptions {
     bool testPattern = false;
     bool devTrigger = false;   // a click on A05 starts the sequence (scaffold only)
     bool probe = false;        // print one report line for the widget and quit
+    bool mapOnDemand = false;  // old behaviour: map the transient surfaces only when needed
     bool hdrRequested = true;
     bool sdrTransform = false; // keep the SDR tone map even on an HDR swap chain (calibration)
 };
@@ -25,6 +27,12 @@ public:
 
     // Unit vector pointing from the edge of `side` that faces `hero` into `side`.
     static QPointF innerEdge(const QRect &hero, const QRect &side);
+
+    // Frames presented by each surface: in total, and while it was dormant
+    // after its warm-up. The second number must stay 0 (CONTRACT 5.1).
+    struct FrameCount { QString role; qint64 total = 0; qint64 dormant = 0; double maxLiveGapMs = 0; int maxLiveGapTick = 0; };
+    QList<FrameCount> frameCounts() const;
+    void resetFrameCounts();
 
 private:
     QQuickView *makeView(QScreen *screen, const QString &scope, bool overlayLayer, bool clickThrough,
@@ -40,4 +48,8 @@ private:
     QQuickView *m_overlay = nullptr;
     QList<QQuickView *> m_sides;
     QHash<QQuickView *, bool> m_reported;
+    struct Count { QString role; bool live = true; qint64 total = 0, dormant = 0, lastNs = 0, maxGapNs = 0; int settle = 0, maxGapTick = 0; };
+    QHash<QQuickView *, Count> m_counts;
+    mutable QMutex m_countLock;   // frameSwapped arrives on each window's render thread
+    void setLive(QQuickView *view, bool live);
 };

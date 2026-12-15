@@ -1,0 +1,429 @@
+#include "scenebridge.h"
+#include <QFloat16>
+#include <QPointF>
+#include <QVector3D>
+#include <QVector4D>
+#include <cmath>
+
+using namespace ptm;
+
+namespace {
+
+// Starting values, to be calibrated against the reference in Phase 7.
+constexpr double kLightGain = 12.0;       // multiplies the LUT radiance of the fireball as a light
+constexpr double kFogMax = 0.12;          // never above 0.15 (CONTRACT 3.3)
+constexpr double kColdU = 0.97;           // thermal LUT coordinate of cooled smoke
+constexpr double kSabotStageScale = 0.17; // canvas px per plate px for P07 (the plates carry no scale)
+
+QVector4D v4(const QRectF &r) { return QVector4D(float(r.x()), float(r.y()), float(r.width()), float(r.height())); }
+QVector4D v4(const QList<double> &l) { return QVector4D(float(l[0]), float(l[1]), float(l[2]), float(l[3])); }
+QVector4D v4(const QVector3D &v, double w) { return QVector4D(v, float(w)); }
+
+double smooth(double a, double b, double x)
+{
+    const double t = std::clamp((x - a) / (b - a), 0.0, 1.0);
+    return t * t * (3 - 2 * t);
+}
+
+// Bounding box, in canvas pixels, of a plate rectangle seen through the
+// inverse of `outToPlate`.
+QRectF outputBox(const M3 &outToPlate, const QRectF &plateBox, const QSizeF &canvas, double pad = 3)
+{
+    const M3 inv = outToPlate.inverted();
+    double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const QPointF &p : {plateBox.topLeft(), plateBox.topRight(), plateBox.bottomLeft(), plateBox.bottomRight()}) {
+        const V3 q = inv * V3{p.x(), p.y(), 1};
+        if (q.z == 0) continue;
+        const double x = q.x / q.z, y = q.y / q.z;
+        if (!std::isfinite(x) || !std::isfinite(y)) continue;
+        x0 = std::min(x0, x); x1 = std::max(x1, x);
+        y0 = std::min(y0, y); y1 = std::max(y1, y);
+    }
+    QRectF r = QRectF(QPointF(x0 - pad, y0 - pad), QPointF(x1 + pad, y1 + pad))
+                   .intersected(QRectF(QPointF(-canvas.width(), -canvas.height()), canvas * 3));
+    return r.isValid() ? r : QRectF(0, 0, 1, 1);
+}
+
+} // namespace
+
+QMatrix4x4 SceneBridge::mat(const M3 &m, bool homography)
+{
+    const QList<double> l = homography ? m.toList() : QList<double>(m.m.begin(), m.m.end());
+    return QMatrix4x4(float(l[0]), float(l[1]), float(l[2]), 0, float(l[3]), float(l[4]), float(l[5]), 0,
+                      float(l[6]), float(l[7]), float(l[8]), 0, 0, 0, 0, 1);
+}
+
+SceneBridge::SceneBridge(Sequence *seq, const Assets *assets, const Options &opt, QObject *parent)
+    : QObject(parent), m_seq(seq), m_assets(assets), m_opt(opt), m_cam(seq->timeline().anchors())
+{
+    const Timeline &t = seq->timeline();
+    const Anchors &a = t.anchors();
+    // Plate measurements come from the loaded assets; the fall-backs are the
+    // Phase 3 plates' values, so the maths also runs in a checkout without assets.
+    QRectF lidBox(991, 1613, 1349, 337), edgeBox(1865, 462, 105, 1317), hullBox(927, 71, 305, 3698);
+    if (ready()) {
+        lidBox = m_assets->plate("lid_closed").box.adjusted(2, 2, -2, -2);
+        edgeBox = m_assets->plate("lid_edge").box.adjusted(2, 2, -2, -2);
+        hullBox = m_assets->plate("hull").box.adjusted(2, 2, -2, -2);
+    }
+    m_lid = Lid(t, m_cam, lidBox.center(), lidBox.width() * 0.5, edgeBox);
+    m_hull = Hull(t, hullBox.height());
+    m_sabots = Sabots(t, m_hull);
+    m_plume = Plume(t, m_cam, ready() ? m_assets->flipbookCells() : 24);
+
+    // Trigger placement: the housing fills A05, centred.
+    const QRectF a05(a.hoverTrigger.x() * a.widthPx, a.hoverTrigger.y() * a.heightPx, a.hoverTrigger.width() * a.widthPx,
+                     a.hoverTrigger.height() * a.heightPx);
+    QRectF housing(1313, 521, 1161, 1409);
+    double s = std::min(a05.width() / housing.width(), a05.height() / housing.height());
+    if (ready()) {
+        housing = m_assets->plate("housing").box.adjusted(2, 2, -2, -2);
+        s = m_assets->plate("housing").scale;
+    }
+    m_place = M3::translation(a05.center().x(), a05.center().y()) * M3::scaling(s, s)
+              * M3::translation(-housing.center().x(), -housing.center().y());
+
+    buildStage();
+    connect(seq, &Sequence::tickChanged, this, [this] {
+        const qint64 t0 = Sequence::nowNs();
+        updateFrame();
+        if (m_machine.state() == TriggerMachine::Launching) updateTrigger();
+        const qint64 ns = Sequence::nowNs() - t0;
+        m_costSumNs += ns;
+        ++m_cost.ticks;
+        m_cost.meanMs = double(m_costSumNs) * 1e-6 / m_cost.ticks;
+        if (double(ns) * 1e-6 > m_cost.maxMs) { m_cost.maxMs = double(ns) * 1e-6; m_cost.maxTick = m_seq->tick(); }
+    });
+    connect(seq, &Sequence::runningChanged, this, [this] {
+        if (!m_seq->running()) {
+            m_machine.sequenceEnded(Sequence::nowNs() * 1e-9);
+            m_animTimer.start();
+        }
+    });
+    m_animTimer.setInterval(4);
+    m_animTimer.setTimerType(Qt::PreciseTimer);
+    connect(&m_animTimer, &QTimer::timeout, this, &SceneBridge::animate);
+    connect(&m_idleTimer, &QTimer::timeout, this, [this] {
+        const double hz = m_opt.idleHz;
+        const double now = std::floor(std::fmod(Sequence::nowNs() * 1e-9, 4096.0) * hz) / hz;
+        if (now != m_idleTime) { m_idleTime = now; emit idleTimeChanged(); }
+    });
+    if (m_opt.fixedIdleTime >= 0) m_idleTime = m_opt.fixedIdleTime;
+    updateFrame();
+    updateTrigger();
+}
+
+void SceneBridge::startIdleClock()
+{
+    if (!m_opt.microLife || m_opt.fixedIdleTime >= 0 || !ready()) return;
+    m_idleTimer.start(int(std::lround(1000.0 / m_opt.idleHz)));
+}
+
+void SceneBridge::buildStage()
+{
+    const Anchors &a = m_seq->timeline().anchors();
+    QVariantMap s;
+    s["canvas"] = QSizeF(a.widthPx, a.heightPx);
+    s["cam"] = QVector4D(float(m_cam.focalPx()), float(m_cam.principal().x()), float(m_cam.principal().y()),
+                         float(m_cam.position().y));
+    s["pitch"] = QPointF(std::cos(m_cam.pitchUp()), std::sin(m_cam.pitchUp()));
+    const QVariantMap rim = a.raw.value("A03_collar_rim").toMap();
+    const QVariantList c = rim.value("center").toList();
+    s["collar"] = QVector4D(float(c.value(0).toDouble() * a.widthPx), float(c.value(1).toDouble() * a.heightPx),
+                            float(rim.value("rx_px").toDouble()), float(rim.value("ry_px").toDouble()));
+    s["vignette"] = QVector4D(0.10f, 0.16f, 0.07f, m_opt.vignette ? 1.0f : 0.0f);
+    s["coldU"] = kColdU;
+    QVariantMap rects;
+    QVector3D apron(0.3f, 0.3f, 0.3f), sky(1, 1, 1);
+    if (ready()) {
+        for (const QString &n : Assets::spriteNames() + QStringList{"pad", "sky"})
+            rects[n] = v4(QRectF(m_assets->plate(n).box));
+        s["lutPeak"] = m_assets->lutPeak();
+        s["grid"] = QSizeF(m_assets->flipbookGrid());
+        s["cells"] = m_assets->flipbookCells();
+        // Mean straight colour of the dry concrete, for the sprites' bounce term.
+        const QImage alb = m_assets->image("pad.albedo"), hmm = m_assets->image("pad.hmm");
+        double sum[3] = {0, 0, 0};
+        int n = 0;
+        for (int y = 0; y < alb.height(); y += 16) {
+            const auto *p = reinterpret_cast<const float *>(alb.constScanLine(y));
+            const auto *m = reinterpret_cast<const qfloat16 *>(hmm.constScanLine(y));
+            for (int x = 0; x < alb.width(); x += 16)
+                if (std::lround(float(m[x * 4 + 2])) == 2 && p[x * 4 + 3] > 0.99f) {
+                    for (int k = 0; k < 3; ++k) sum[k] += p[x * 4 + k];
+                    ++n;
+                }
+        }
+        if (n) apron = QVector3D(float(sum[0] / n), float(sum[1] / n), float(sum[2] / n));
+    } else {
+        s["lutPeak"] = 1.0;
+        s["grid"] = QSizeF(6, 4);
+        s["cells"] = 24;
+    }
+    s["rects"] = rects;
+    s["apronTint"] = v4(apron, 1);
+    s["ambient"] = v4(sky, 1);
+    s["sabotCount"] = m_sabots.count();
+    s["puffCount"] = Plume::kPuffs;
+    m_stage = s;
+}
+
+QVariantMap SceneBridge::spriteAt(const M3 &now, const M3 &open, double weight) const
+{
+    return {{"h", mat(now)}, {"h0", mat(open)}, {"weight", weight}};
+}
+
+void SceneBridge::updateFrame()
+{
+    const Timeline &t = m_seq->timeline();
+    const Anchors &a = t.anchors();
+    const QSizeF canvas(a.widthPx, a.heightPx);
+    const double tick = m_seq->tick(), shutter = tick - 0.5;      // 180 degree shutter: half a tick
+    const QRectF none(0, 0, 1, 1);
+    QVariantMap f;
+    const auto plate = [this](const QString &n, const QRectF &fallback) {
+        return ready() ? QRectF(m_assets->plate(n).box) : fallback;
+    };
+
+    // ---- Lid: three plates through the projective hinge ----
+    {
+        const LidPose p = m_lid.pose(tick), p0 = m_lid.pose(shutter);
+        const double speed = std::fabs(p.angleDeg - p0.angleDeg) * 2;         // degrees per tick
+        const double taps = std::clamp(std::ceil(speed * 6.0), 1.0, 8.0);
+        const QRectF closedBox = plate("lid_closed", QRectF(991, 1613, 1349, 337));
+        const QRectF openBox = plate("lid_open", QRectF(1436, 624, 1261, 855));
+        const QRectF edgeBox = plate("lid_edge", QRectF(1865, 462, 105, 1317));
+        QVariantMap closed = spriteAt(p.closedPlate, p0.closedPlate, p.wClosed);
+        closed["rect"] = v4(p.wClosed > 0 ? outputBox(p.closedPlate, closedBox, canvas) : none);
+        closed["plane"] = v4(p.planeClosed);
+        closed["nrot"] = mat(p.normalClosed, false);
+        closed["taps"] = taps;
+        QVariantMap open = spriteAt(p.openPlate, p0.openPlate, p.wOpen);
+        open["rect"] = v4(p.wOpen > 0 ? outputBox(p.openPlate, openBox, canvas) : none);
+        open["plane"] = v4(p.planeOpen);
+        open["nrot"] = mat(p.normalOpen, false);
+        open["taps"] = taps;
+        QVariantMap edge = spriteAt(p.edgePlate, p.edgePlate, p.wEdge);
+        edge["rect"] = v4(p.wEdge > 0 ? outputBox(p.edgePlate, edgeBox, canvas) : none);
+        edge["plane"] = v4(p.planeOpen);
+        edge["nrot"] = mat(M3(), false);
+        edge["taps"] = 1.0;
+        f["lidClosed"] = closed;
+        f["lidOpen"] = open;
+        f["lidEdge"] = edge;
+        f["lidAngle"] = p.angleDeg;
+    }
+
+    // Everything on the launch axis shares one vertical plane facing the camera.
+    const V3 axisN = m_cam.worldToCam() * V3{0, 0, 1};
+    const QVector4D axisPlane(float(axisN.x), float(axisN.y), float(axisN.z), float(m_plume.originWorld().z));
+
+    // ---- Hull ----
+    {
+        const HullState h = m_hull.at(tick), h0 = m_hull.at(shutter);
+        const QRectF box = plate("hull", QRectF(925, 69, 309, 3702));
+        const QPointF nosePlate(box.center().x(), box.top() + 2);
+        const auto toPlate = [&](const HullState &s) {
+            return M3::translation(nosePlate.x() - s.axisXPx, nosePlate.y() - s.noseYPx);
+        };
+        const M3 now = toPlate(h), before = h0.visible ? toPlate(h0) : now;
+        QVariantMap m = spriteAt(now, before, h.visible ? 1.0 : 0.0);
+        const double blur = std::fabs(h.noseYPx - (h0.visible ? h0.noseYPx : h.noseYPx));
+        m["rect"] = v4(h.visible ? outputBox(now, box, canvas, 3 + blur).intersected(QRectF(QPointF(0, 0), canvas)) : none);
+        m["taps"] = std::clamp(std::ceil(blur / 1.5), 1.0, 12.0);
+        m["clip"] = h.visible && h.occlusion > 0.5 ? 1.0 : 0.0;
+        m["plane"] = axisPlane;
+        f["hull"] = m;
+    }
+
+    // ---- Sabots ----
+    {
+        QVariantList list;
+        for (int i = 0; i < m_sabots.count(); ++i) {
+            const SabotState s = m_sabots.at(i, tick);
+            SabotState s0 = m_sabots.at(i, shutter);
+            if (!s0.visible) s0 = s;
+            const QRectF box = plate(QString("sabot%1").arg(i + 1), QRectF(1352, 817, 1451, 756));
+            // The textures are reduced by the loader; the homography works in plate pixels.
+            const auto toPlate = [&](const SabotState &q) {
+                const double c = std::cos(-q.angle), sn = std::sin(-q.angle);
+                M3 rot;
+                rot.m = {c, -sn, 0, sn, c, 0, 0, 0, 1};
+                return M3::translation(box.center().x(), box.center().y())
+                       * M3::scaling(1 / kSabotStageScale, 1 / (kSabotStageScale * std::max(q.facing, 0.2))) * rot
+                       * M3::translation(-q.posPx.x(), -q.posPx.y());
+            };
+            const M3 now = toPlate(s), before = toPlate(s0);
+            QVariantMap m = spriteAt(now, before, s.visible ? s.opacity : 0.0);
+            const double blur = std::hypot(s.posPx.x() - s0.posPx.x(), s.posPx.y() - s0.posPx.y())
+                                + std::fabs(s.angle - s0.angle) * 0.5 * box.width() * kSabotStageScale;
+            m["rect"] = v4(s.visible ? outputBox(now, box, canvas, 3 + blur) : none);
+            m["taps"] = std::clamp(std::ceil(blur / 1.5), 1.0, 12.0);
+            m["plane"] = axisPlane;
+            list << m;
+        }
+        f["sabots"] = list;
+    }
+
+    // ---- Emitter and plume lights, coloured only through the thermal LUT ----
+    const SphereLight em = m_plume.emitter(tick);
+    const double light = m_opt.relight ? em.intensity : 0;
+    const auto colour = [this](double kelvin, double intensity) {
+        if (!ready() || intensity <= 0) return QVector4D();
+        return v4(m_assets->lut(m_assets->kelvinToU(kelvin)) * float(intensity * kLightGain), 1);
+    };
+    f["relight"] = light;
+    // The cue's emitter is a sphere centred on the apron at A07, so only its
+    // upper half is above ground. As a light it acts from that half's
+    // centroid, 3/8 of the radius up; lit from the centre itself, the flat
+    // apron would see it edge-on and receive nothing.
+    const V3 up = m_cam.worldToCam() * V3{0, 1, 0};
+    const V3 lightPos = em.posCam + up * (0.375 * em.radiusM);
+    f["emitter"] = QVector4D(float(lightPos.x), float(lightPos.y), float(lightPos.z), float(em.radiusM));
+    f["emitterCol"] = colour(em.kelvin, light);
+    f["emitterPx"] = m_plume.emitterPx();
+    f["emitterRadiusPx"] = m_plume.emitterRadiusPx(tick);
+    f["emitterU"] = ready() ? m_assets->kelvinToU(em.kelvin) : 0.2;
+    f["emitterTint"] = ready() ? v4(m_assets->lut(m_assets->kelvinToU(em.kelvin)), 1) : QVector4D();
+    f["light"] = em.intensity;
+    QVariantList lp, lc;
+    const QList<SphereLight> plume = m_plume.plumeLights(tick);
+    for (int i = 0; i < 8; ++i) {
+        if (i < plume.size() && m_opt.relight) {
+            const SphereLight &l = plume[i];
+            lp << QVector4D(float(l.posCam.x), float(l.posCam.y), float(l.posCam.z), float(l.radiusM));
+            lc << colour(l.kelvin, l.intensity);
+        } else {
+            lp << QVector4D(0, 0, 1, 0.01f);
+            lc << QVector4D();
+        }
+    }
+    f["lightPos"] = lp;
+    f["lightCol"] = lc;
+
+    // ---- Smoke ----
+    {
+        QVariantList list;
+        const QPointF e = m_plume.emitterPx();
+        for (const Puff &p : m_plume.puffs(tick)) {
+            QVariantMap m;
+            const double half = 0.5 * std::max(p.sizePx, 1.0);
+            m["rect"] = p.alpha > 0 ? v4(QRectF(p.posPx.x() - half, p.posPx.y() - half, 2 * half, 2 * half)) : v4(none);
+            m["frame"] = p.frame;
+            m["rotation"] = p.rotation;
+            m["alpha"] = p.alpha;
+            m["heat"] = p.heat;
+            m["lit"] = p.lit;
+            m["seed"] = p.seed;
+            // The fireball sits inside the column: light arrives from its
+            // direction on screen and from behind the slice.
+            const QVector3D d(float((e.x() - p.posPx.x()) / std::max(half, 1.0)),
+                              float(-(e.y() - p.posPx.y()) / std::max(half, 1.0)), -0.6f);
+            m["lightDir"] = v4(d.normalized(), 0);
+            list << m;
+        }
+        f["puffs"] = list;
+        const double smoke = t.valueAt("smoke", tick);
+        f["smoke"] = smoke;
+        f["fogCol"] = ready() ? v4(m_assets->lut(kColdU), std::min(kFogMax, kFogMax * smoke)) : QVector4D();
+    }
+
+    // ---- Optics ----
+    const Shock sh = shockAt(t, tick);
+    f["shock"] = QVector4D(float(m_plume.emitterPx().x()), float(m_plume.emitterPx().y()), float(sh.radiusPx), float(sh.widthPx));
+    f["shockPx"] = sh.ampPx;
+    f["hazePx"] = t.valueAt("haze_px", tick);
+    f["haze"] = QVector4D(float(m_plume.emitterPx().x()), float(m_plume.emitterPx().y()), float(2.2 * a.pxPerM),
+                          float(tick / t.tickHz()));
+    f["time"] = tick / t.tickHz();
+    f["axisPlane"] = axisPlane;
+    m_frame = f;
+    emit frameChanged();
+}
+
+void SceneBridge::updateTrigger()
+{
+    const Timeline &t = m_seq->timeline();
+    const Anchors &a = t.anchors();
+    const QSizeF canvas(a.widthPx, a.heightPx);
+    double opacity = m_machine.opacity(), guard = m_machine.guardDeg(), vel = m_machine.guardDegPerS();
+    bool thrown = m_machine.switchThrown();
+    if (m_machine.state() == TriggerMachine::Launching)
+        opacity *= t.valueAt("opacity", m_seq->running() ? m_seq->tick() : t.endTick());   // C01 fades it out
+    if (m_forced) { opacity = m_forcedOpacity; guard = m_forcedGuard; thrown = m_forcedThrown; vel = 0; }
+
+    const auto plate = [this](const QString &n, const QRectF &fallback) {
+        return ready() ? QRectF(m_assets->plate(n).box) : fallback;
+    };
+    const M3 flat = m_place.inverted();
+    const double before = guard - vel / 240.0;                    // shutter open
+    const double open = smooth(0.40, 0.60, guard / TriggerMachine::kGuardOpenDeg);
+    QVariantMap m;
+    m["opacity"] = opacity;
+    m["thrown"] = thrown;
+    m["legend"] = guard / TriggerMachine::kGuardOpenDeg;
+    QVariantMap housing = spriteAt(flat, flat, 1.0);
+    housing["rect"] = v4(outputBox(flat, plate("housing", QRectF(1313, 521, 1161, 1409)), canvas));
+    m["housing"] = housing;
+    QVariantMap lever = spriteAt(flat, flat, thrown ? 1.0 : 0.0);
+    lever["rect"] = v4(outputBox(flat, plate("switch", QRectF(1784, 520, 169, 509)), canvas));
+    m["lever"] = lever;
+    const int h = a.heightPx;
+    const M3 gc = guardHomography(m_cam, guard, false, m_place, h), gc0 = guardHomography(m_cam, before, false, m_place, h);
+    const M3 go = guardHomography(m_cam, guard, true, m_place, h), go0 = guardHomography(m_cam, before, true, m_place, h);
+    const double taps = std::clamp(std::ceil(std::fabs(vel) / 240.0 * 1.5), 1.0, 12.0);
+    QVariantMap closedGuard = spriteAt(gc, gc0, 1.0 - open);
+    closedGuard["rect"] = v4(open < 1 ? outputBox(gc, plate("guard_closed", QRectF(1459, 255, 773, 1194)), canvas, 8)
+                                      : QRectF(0, 0, 1, 1));
+    closedGuard["taps"] = taps;
+    QVariantMap openGuard = spriteAt(go, go0, open);
+    openGuard["rect"] = v4(open > 0 ? outputBox(go, plate("guard_open", QRectF(1533, 422, 699, 1069)), canvas, 8)
+                                    : QRectF(0, 0, 1, 1));
+    openGuard["taps"] = taps;
+    m["guardClosed"] = closedGuard;
+    m["guardOpen"] = openGuard;
+    m_trigger = m;
+    emit triggerChanged();
+}
+
+void SceneBridge::animate()
+{
+    const bool busy = m_machine.advance(Sequence::nowNs() * 1e-9);
+    if (m_machine.autoClosed()) {
+        m_machine.clearAutoClosed();
+        if (m_clack) m_clack();                                    // the guard closes with a clack
+    }
+    updateTrigger();
+    if (!busy) m_animTimer.stop();
+}
+
+void SceneBridge::hover(bool inside)
+{
+    m_machine.hover(inside, Sequence::nowNs() * 1e-9);
+    m_animTimer.start();
+}
+
+void SceneBridge::click()
+{
+    switch (m_machine.click(Sequence::nowNs() * 1e-9)) {
+    case TriggerMachine::Clack:
+        if (m_clack) m_clack();
+        break;
+    case TriggerMachine::Commit:
+        m_seq->start();                                            // C00
+        break;
+    case TriggerMachine::Ignored:
+        break;
+    }
+    m_animTimer.start();
+    updateTrigger();
+}
+
+void SceneBridge::forceTrigger(double opacity, double guardDeg, bool thrown)
+{
+    m_forced = true;
+    m_forcedOpacity = opacity;
+    m_forcedGuard = guardDeg;
+    m_forcedThrown = thrown;
+    updateTrigger();
+}

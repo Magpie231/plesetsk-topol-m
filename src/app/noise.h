@@ -12,5 +12,6 @@ struct DitherNoise {
     QString source;
 };
 DitherNoise loadDitherNoise(const QString &repoRoot);
+DitherNoise loadDitherNoiseFile(const QString &path);   // falls back to the placeholder
 QImage placeholderNoise(quint32 seed);
 } // namespace ptm
