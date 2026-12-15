@@ -286,8 +286,13 @@ class Capture(Fixtures):
             path = self.root / "trial.wav"
             mixer.write_trial(path, mix)
             if submitted:
-                self.assertEqual(gates.sha(path), inputs[0]["local_sha256"])
+                # Preserve byte-for-byte reproduction of the 8229893 submission.
+                self.assertEqual(
+                    gates.sha(path),
+                    "98dc8a9475a1270db6562cd212828e228a1a08b9625573e10708a392b96f1d5d",
+                )
             else:
+                self.assertEqual(gates.sha(path), inputs[0]["local_sha256"])
                 # The locked C02 reaches full gain at +18 ticks.
                 sample = inputs[0]["pre_roll_samples"] + (24 + 18) * mixer.PER_TICK
                 expected = inputs[2]["a02"][1][sample] + inputs[2]["a03"][1][18 * mixer.PER_TICK]
