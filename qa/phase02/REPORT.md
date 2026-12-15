@@ -57,6 +57,21 @@ Result (`ffmpeg -nostats -i qa/phase02/trial_sum.wav -filter_complex ebur128=pea
 - **True Peak:** **`−2.10 dBTP`** (passes `≤ −1.0 dBTP`)
 - **Sample Peak:** `−2.16 dBFS`
 
+### Reference-Sampled Remaster Addendum (v1.9 · 2026-12-16)
+
+Per Lead/user direction for 1:1 acoustic realism, launch stems `a03`–`a06` were remastered offline directly from the raw, music-free 48 kHz stereo audio track of `refs/aLLJIVimP7M.mkv` (`sha256: 44b71eaa8bf4...`), while keeping UI switch foley `a01` and `a02` unchanged:
+
+| ID | Source segment (`aLLJIVimP7M.mkv`) | Duration | Samples | Integrated | True Peak | Transient | Last 50 ms | SHA-256 |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `a03` | `S01` `00:00.000–00:08.200` (hydraulics, hinge creak, lid-stop thud) | 8.20 s | 393,600 | −20.4 LUFS | −8.5 dBTP | — | −144.0 dBFS | `24cb1baab9ae914f990fce3b1bb26555dd4cdb206abcd0e564f58cae27050603` |
+| `a04` | `S01` `00:09.095–00:10.160` (close-range cold-launch mortar thump) | 1.60 s | 76,800 | −15.5 LUFS | −5.0 dBTP | `480` (10.0 ms) | −144.0 dBFS | `0b95d09166658aa2f6c1e66cc738d8c173c7b4a4eec431e233f4c6c8b51405f6` |
+| `a05` | `S06` `00:54.610–01:02.410` (ignition crack, shock-cell roar, climb fade) | 7.80 s | 374,400 | −11.9 LUFS | −5.5 dBTP | `480` (10.0 ms) | −144.0 dBFS | `1fdbeb062a2869b8c0bdf2d0a975c8624dea7ac72ca3a000ad1025ca37284d49` |
+| `a06` | `S06` `00:54.680–00:58.880` (18–95 Hz blast band + envelope-tracked sub-octave) | 4.20 s | 201,600 | −22.5 LUFS | −8.2 dBTP | — | −144.0 dBFS | `f67dfa61629abcd222076274f5f1ab3440d7a2dca81291a0b0607743a9b4c9e6` |
+
+- **Rebuilt cue-aligned trial sum (`qa/phase02/trial_sum.wav`, sha256 `98dc8a9475a1270db6562cd212828e228a1a08b9625573e10708a392b96f1d5d`):** Integrated **−13.7 LUFS**, True Peak **−2.90 dBTP** (sample peak −2.90 dBFS, PASS `≤ −1.0 dBTP`), 480-sample `C00` pre-roll intact.
+- **Automated audit (`scripts/verify_assets.py --audit-phase2 --manifest assets/audio/MANIFEST.json --trial-sum qa/phase02/trial_sum.wav`):** **PASS, 0 failures** (all 6 stems 48 kHz 24-bit stereo, DC `< 3e-10`, tails `≤ −90.24 dBFS`).
+- **Ban #6 compliance:** Offline mastering only; runtime `src/` still loads plain 24-bit WAVs from `assets/audio/` with zero `refs/` or video-decoder linkage.
+
 ---
 
 ## Phase 2B — Neon Motion Studies (`assets/motion_studies/`)

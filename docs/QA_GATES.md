@@ -80,7 +80,8 @@ Pass:
 - [x] Stems `a01`–`a06` (CONTRACT §8) are present at 48 kHz, as 24-bit/32f WAV or FLAC.
 - [x] Each stem has its integrated loudness and true peak recorded in
       `assets/audio/MANIFEST.json`. A trial sum placed at the Phase 1 cue offsets peaks at
-      ≤ −1.0 dBTP (`−2.10 dBTP`, 480-sample C00 pre-roll).
+      ≤ −1.0 dBTP (`−2.90 dBTP` / `−13.7 LUFS` after v1.9 reference-sampled remaster of `a03`–`a06`
+      from `refs/aLLJIVimP7M.mkv`, 480-sample C00 pre-roll, `verify_assets.py --audit-phase2` 0 failures).
 - [x] Transients of `a01`, `a02` and `a04` are marked (sample index) for audio-onset alignment.
 - [x] No clicks, DC offset or truncated tails: the tail decays to below −60 dBFS before the
       end of the file (all tails `< −74.2 dBFS`).
