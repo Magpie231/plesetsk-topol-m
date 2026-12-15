@@ -1,6 +1,6 @@
 # CONTRACT — Plesetsk Topol-M Production Bible
 
-> **Status:** Contract v1.8, Phases 1–2 signed off; Phase 3 unblocked via Blender 5.2.3 LTS 4K Cycles · 2026-12-16
+> **Status:** Contract v1.9, Phases 1–3 signed off; Phase 4 final bake & Phase 5–7 shader prep active · 2026-12-16
 > **Authority:** This file is the single source of truth for the project. Where any other file
 > (README, code comment, agent prompt, chat message) disagrees with it, this file wins.
 > **Keywords:** MUST / MUST NOT / SHOULD are used as in RFC 2119. Every MUST is enforced by a
@@ -261,8 +261,7 @@ Puddle extents are painted from the reference, not generated procedurally.
   and touches privacy.
 
 ### 3.5 Ballistic sabot kinematics
-- **4–6** curved black sabot/seal strips. The exact count is locked in Phase 3 from Banana's
-  deliverable and the Phase 1 observation.
+- **5** curved black sabot/seal strips (locked in Phase 1 and confirmed in Phase 3: `P07_sabot_1..5`).
 - Each strip follows a physically plausible ballistic arc. Inputs:
   - spawn: a point on `A06_sabot_spawn_ring` at C07;
   - initial velocity: the missile's ejection velocity (measured in Phase 1) plus a radial
@@ -340,11 +339,12 @@ conversion. A GPU readback check of a known edge texel is part of gate G.5.
 - Every isolated raw plate is delivered on pure **`#000000`** with **no shadow, no contact
   shadow, no reflection, no glow, no vignette.**
 - **Exception, required for correct alpha:** subjects that are near-black or translucent cannot
-  be keyed from black. These are the curved black sabot strips and the red acrylic guard in
-  both poses. For each of them Banana ALSO delivers a pixel-aligned companion of the same
-  subject on `#FFFFFF`, as the same edit pass with background-only change. Astra extracts α by
-  two-background difference matting. If the pair misaligns by more than 1 px, the plate is
-  rejected.
+  be keyed from black. These are the near-black hull (`P06_hull`, added per Phase 3 `WO-005B` /
+  v1.9), the 5 curved black sabot strips (`P07_sabot_1..5`), and the red acrylic guard in both
+  poses (`P09`, `P10`). For each of them, Phase 3 delivers a pixel-aligned companion of the same
+  subject on `#FFFFFF`, rendered from the identical camera/mesh with background-only change. Astra
+  extracts α by two-background difference matting. If the pair misaligns by more than 1 px, the
+  plate is rejected.
 
 ### 4.5 Upscaling
 - Banana plates are delivered at the highest native resolution Banana produces, with a long
@@ -374,11 +374,16 @@ conversion. A GPU readback check of a known edge texel is part of gate G.5.
   mean of `/sys/class/drm/card*/device/gpu_busy_percent` sampled at 10 Hz for 60 s with the
   widget idle, minus the same measurement with the widget stopped. Idle micro-life MAY render
   below 120 Hz if its motion stays judder-free.
-- **No first-launch hitch:** all shaders are precompiled `.qsb`. Pipelines and the overlay
-  surface's render resources are warmed at startup, and the first launch after login MUST
-  meet the same frame-time gate as the tenth.
-- After the sequence ends (C17) the overlay and side-flash surfaces are unmapped, and the
-  widget returns to the idle budget.
+- **No first-launch hitch (updated in v1.9, resolving `WO-010` D-5):** all shaders are precompiled
+  `.qsb`. Pipelines and the overlay/side-flash `LayerShellQt` surfaces are pre-created and warmed
+  at startup so that activating them at `C00` and `C09` causes zero GUI-thread map stalls
+  (previously 30–167 ms when mapped on the fly). While dormant outside their active windows
+  (`C00`→`C17` overlay, `C09`→`C12` side flash), pre-created transient surfaces MUST remain
+  fully transparent (`α = 0`), click-through (empty input region), non-interactive (`keyboard:
+  none`), and paused (zero redraws, preserving the `< 2 %` idle GPU budget). The first launch
+  after login MUST meet the same `≤ 8.33 ms` frame-time gate as the tenth.
+- After the sequence ends (C17) the overlay and side-flash surfaces immediately return to their
+  dormant transparent/paused (or unmapped) state and the widget returns to the idle budget.
 
 ### 5.2 Strict directory ownership
 
@@ -517,16 +522,18 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
 | 9 | Frame-accurate PipeWire audio lock to `CUES(t)` and a subtle 150 ms acoustic-driven micro-impulse | Fable | Astra 6.3 | 2, 8 |
 | 10 | Final native 4K/120 Hz video+audio capture, audited against `aLLJIVimP7M`: zero haloing, zero banding, zero frame drops, 1:1 photoreal sign-off | Fable (capture), Astra 6.3 (audit) | Lead | 1–9 |
 
-> **Phase 10 capture backend (decided in v1.7, 2026-12-16, resolving Fable WO-007 spike D-1):**
+> **Phase 10 capture backend (decided in v1.7; timing sidecar ratified in v1.9, resolving `WO-010` D-6):**
 > `wf-recorder` 0.6.0 cannot capture on KWin (no `wlr-screencopy-unstable-v1`), Spectacle CLI is
 > not automatable, and `ffmpeg kmsgrab` requires `CAP_SYS_ADMIN`. The approved Phase 10 capture
-> backend is **`xdg-desktop-portal ScreenCast → PipeWire → GStreamer (pipewiresrc)`** (`tools/capture-spike.py`
-> proven at native 3840×2160 up to 120 fps unattended via restore token). Three implementation items
-> remain before Phase 10 execution: (1) clean encoder / fast-disk raw capture + offline encode with
-> explicit 48 kHz stereo audio caps, (2) attributing late frame intervals against G.6 once the real
-> scene renders, and (3) KWin's cast stream is 8-bit SDR `AR24`, so Phase 10 ΔE2000 colour audits
-> compare the SDR cast against BT.1886 reference frames while HDR headroom (> 1.0 linear) is
-> verified directly via G.7 linear FP16 GPU readback.
+> backend is **`xdg-desktop-portal ScreenCast → PipeWire → GStreamer (pipewiresrc)`** (`tools/qa-capture.sh`,
+> proven at native 3840×2160 with hardware H.265 + 48 kHz stereo FLAC and zero decoder errors).
+> Because `h265parse` occasionally drops/shifts a few container PTS timestamps, Phase 10 frame-interval
+> and A/V timing analysis MUST read the companion `.frames.csv` sidecar written alongside each
+> capture by `tools/qa-capture.sh`. Two Phase 10 verification rules remain in force: (1) late
+> frame intervals must be cross-checked against `QSG_RENDER_TIMING` once the live scene renders,
+> and (2) KWin's cast stream is 8-bit SDR `AR24`, so Phase 10 ΔE2000 colour audits compare the
+> SDR cast against BT.1886 reference frames while HDR headroom (> 1.0 linear) is verified directly
+> via G.7 linear FP16 GPU readback.
 
 ---
 
@@ -537,8 +544,8 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
 | Surface | Layer | Output | Anchors / size | Input region | Keyboard | Lifetime |
 |---|---|---|---|---|---|---|
 | **Widget** (persistent) | `bottom` | DP-1 | all four edges, 3840×2160, `exclusive_zone = -1` | **`A05_hover_trigger` rect only** | `none` | always mapped |
-| **Breakout overlay** (transient) | `overlay` | DP-1 | all four edges, 3840×2160, `exclusive_zone = -1` | **empty** (click-through) | `none` | mapped C00 → C17 |
-| **Side flash L/R** (transient) | `overlay` | each side output | full output | **empty** | `none` | mapped C09 → C12 |
+| **Breakout overlay** (transient) | `overlay` | DP-1 | all four edges, 3840×2160, `exclusive_zone = -1` | **empty** (click-through) | `none` | active C00 → C17 (pre-created dormant/α=0 per v1.9 D-5) |
+| **Side flash L/R** (transient) | `overlay` | each side output | full output | **empty** | `none` | active C09 → C12 (pre-created dormant/α=0 per v1.9 D-5) |
 
 - The application is a standalone Qt6 process that creates its layer surfaces through
   **LayerShellQt**. It is not a plasmoid.
@@ -597,11 +604,18 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
   **≤ −1.0 dBTP**.
 - **Clock:** the monotonic visual clock (§3.6) is master. Audio is scheduled against it. Over
   a sequence shorter than 60 s, crystal drift is sub-millisecond and no resampling is needed.
-- **Latency compensation:** on this host the PipeWire sink latency is about **150 ms**, made up
-  of a 6144-frame HW playback buffer (128 ms) plus a 1024-frame graph quantum (21 ms).
-  - The app MUST query the actual sink latency (`L_audio`) at launch and set visual
-    `t = 0 = click₂ + max(0, L_audio − L_video)`, so that sound and image land together at
-    the user's eyes and ears.
+- **Latency compensation (updated in v1.9, resolving `WO-010` D-1, D-2, D-3):** PipeWire on host
+  `black` reports `L_audio = 32.0 ms` for the M-Audio AIR 192|4 sink at the host default
+  1024-frame graph quantum (`21.3 ms` @ 48 kHz), rather than the full ~150 ms ALSA buffer figure.
+  - The app MUST query the live sink latency (`L_audio`) at launch and schedule visual `t = 0` as:
+    `t0 = click₂ + max(0, L_audio − L_video) + lead_in + graph_cycle + 2 ms`,
+    where `lead_in` is the `C00` detent stem pre-roll (`10.0 ms`, 480 frames), `graph_cycle` is
+    one PipeWire quantum (`quantum / 48 kHz`, `21.3 ms` at 1024), and `2 ms` is handoff margin
+    (giving `48.6 ms` on host `black` with default `L_video = 16.7 ms` via `--video-latency-ms`).
+  - Phase 9 MUST calibrate true end-to-end sound-to-light delay (physical loopback + simultaneous
+    A/V capture, gate G.10) to validate `L_audio` and `L_video`.
+  - `C16` (`a03_hatch_hydraulics` close gate) gain (`-2.0 dB`) and edge fade (`50 ms`) are
+    governed by `C16.params` in `TIMELINE_CUES.md` (v1.9 D-4).
   - `clock.min-quantum` MUST NOT be lowered to chase latency: the DAC has a history of USB
     drops and needs the headroom.
 - **Resilience:** if no sink is available, or the DAC drops off the bus mid-sequence, the
@@ -626,8 +640,8 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
 | `P03` | `P03_lid_closed` | Isolated blast lid, top face, closed pose |
 | `P04` | `P04_lid_open125` | Isolated blast lid at the ~125° open pose, underside visible |
 | `P05` | `P05_lid_edge` | Isolated lid thickness strip for the edge-on (~90°) transition |
-| `P06` | `P06_hull` | Isolated Topol-M hull, full length |
-| `P07` | `P07_sabot_{1..6}` (+ `_white` companions) | Individual curved black sabot strips |
+| `P06` | `P06_hull` (+ `_white`) | Isolated Topol-M hull, full stage-scale length (`2160×3840` portrait) |
+| `P07` | `P07_sabot_{1..5}` (+ `_white` companions) | 5 individual curved black sabot strips (count locked in Phase 3) |
 | `P08` | `P08_toggle_housing` | Brushed-steel housing, switch off, no guard |
 | `P09` | `P09_guard_closed` (+ `_white`) | Red acrylic guard, closed pose |
 | `P10` | `P10_guard_open` (+ `_white`) | Red acrylic guard, open pose |
@@ -680,3 +694,4 @@ The project is done when **all** of the following hold:
 | 1.6 | 2026-12-16 | Reassign Phase 3 (`assets/raw_plates/`, `WO-005`) from Gemini (Banana) to **Astra 6.3** due to Banana usage limit; reassign Phase 3 independent Auditor to **Fable** to preserve Owner ≠ Auditor separation. All Phase 3 quality gates (≥ 2048 px, pure `#000000` mattes, aligned `_white` pairs for `P07_{1..5}`, `P09`, `P10`, zero text Ban #5, zero baked lighting/fire in P-plates Ban #2) remain unchanged. |
 | 1.7 | 2026-12-16 | Phase 2 signed off (Owner stems `1494024`, Owner studies `b07bdf7`, Auditor Astra 6.3 `7695a56`, Lead merge to `main`, resolving WO-008 findings #1–#3). Merged Fable's `WO-007` Wayland/Qt6/HDR scaffold (`575bff7`) and codified Lead rulings on spike items D-1–D-4: (D-1) adopt `xdg-desktop-portal ScreenCast → PipeWire → GStreamer` as Phase 10 capture backend with SDR-cast colour audit + G.7 FP16 HDR readback; (D-2) require `QSurfaceFormat::setColorSpace(SRgbLinear)` + `tools/check-hdr.sh` wire check in §1.2; (D-3) clarify G.5(c) ≥16-bit effective precision at texture/RGBA32F upload stage; (D-4) state pre-cue defaults (`1.0`) for `C01.opacity` and `C08.occlusion` in `TIMELINE_CUES.md`. |
 | 1.8 | 2026-12-16 | Authorize **Blender 5.2.3 LTS headless Cycles (`bpy`)** on host `black` as Astra 6.3's native 4K (`3840×2160`, `upscale_factor = 1.0`) Phase 3 plate backend (`WO-005`), resolving the `1672×941` `image_gen` blocker without weakening §4.5 `≥ 2048 px` or G.5 `≤ 2.0×`. Offline 3D Cycles rendering into static raw plates is fully compliant with Ban #1 (which governs runtime GLSL) and Ban #2/#5/#6; all plates remain subject to Fable's Phase 3 audit, `scripts/phase01_look.py` ΔE00 ≤ 6 colour grading, and Lead 1:1 photoreal review. |
+| 1.9 | 2026-12-16 | **Phase 3 signed off** (Owner Astra 6.3 `71eadfa`, Auditor Fable `8496440`, Lead merge to `main`): locked sabot count at `5`, added portrait stage-scale `P06_hull_white` (8th companion pair, `0 px` misalignment), retained pinned `K00` (`5ebb4bd`) as `look_target_only`, closed `F-2`–`F-5`, `F-8`, `F-9`, mitigated `F-7`, and accepted `WO-005B` visual baseline to advance Phase 4. Merged `WO-010` (`5270e87`) and `WO-011` (`3696ef9`) and codified Lead rulings on `WO-010` findings `D-1`–`D-6`: (D-1) add `lead_in + graph_cycle + 2 ms` to §8 visual start formula; (D-2/D-3) record live AIR 192\|4 `L_audio = 32.0 ms` and `L_video = 16.7 ms` starting value for Phase 9 G.10 calibration; (D-4) move `C16` `-2.0 dB` gain and `50 ms` fade into `TIMELINE_CUES.md` §4; (D-5) pre-create and warm transient overlay/side surfaces at startup (dormant `α = 0`, empty input, zero idle redraws) to eliminate 30–167 ms GUI-thread map stalls at `C00`/`C09`; (D-6) require Phase 10 timing analysis to read `tools/qa-capture.sh`'s `.frames.csv` sidecar. Unblocks Phase 4 final production bake (`WO-012`) and Phase 5–7 engine/shader prep (`WO-013`). |

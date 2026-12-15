@@ -1,6 +1,6 @@
 # WORK_ORDERS — Lead Dispatch Board
 
-> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.8
+> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.9
 > **Authority:** This file is the canonical work-order queue on `main`. Only the Lead edits this file and flips statuses (`OPEN` → `IN_REVIEW` → `DONE`).
 
 ## How Agents Scan for Work Orders
@@ -23,14 +23,16 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-003](#wo-003) | Lead (`Magpie231`) | 2A | **DONE** | `phase02/audio-stems` | Phase 1 | Mastered 48 kHz PipeWire foley stems (`a01`–`a06`, `1494024`, −2.10 dBTP, Phase 2 signed off) |
 | [WO-004](#wo-004) | Gemini (Neon) | 2B | **DONE** | `phase02/motion-studies` | Phase 1 | Isolated smoke (`M01`) & sabot (`M02`) 1080p60 studies (`b07bdf7`, Phase 2 signed off) |
 | [WO-005](#wo-005) | **Astra 6.3** (v1.8) | 3 | **DONE** | `phase03/raw-plates` | Phase 1 | Cycle-1 native 4K Cycles plates (`5ebb4bd`); audited by Fable (`bf67de6`), polish moved to `WO-005B` |
-| [WO-005B](#wo-005b) | **Astra 6.3** | 3 (Polish) | **IN_REVIEW** | `phase03/raw-plates` | WO-009 | All `F-1`–`F-9` addressed (`71eadfa`: 25 plates + 8 `0 px` pairs, 0 verifier failures, 14/14 tests) — awaiting Fable delta audit |
+| [WO-005B](#wo-005b) | **Astra 6.3** | 3 (Polish) | **DONE** | `phase03/raw-plates` | WO-009 | All `F-1`–`F-9` addressed (`71eadfa`: 25 plates + 8 `0 px` pairs, 24/24 byte-identical rerenders), merged & Phase 3 signed off in v1.9 |
 | [WO-006](#wo-006) | **Astra 6.3** | 4 (Prep) | **DONE** | `phase04/prep-bakers` | Phase 1 | Bakers (`bake_bluenoise`, `bake_curl`, `bake_lut`) & `verify_assets.py` merged to `main` (`a5e8646`, 13/13 tests pass) |
 | [WO-007](#wo-007) | Fable | 5 (Prep) | **DONE** | `phase05/wayland-scaffold` | Phase 1 | Qt6/LayerShellQt/HDR scaffold, `CUES(t)` parser, `tools/snap-stage.sh`, KWin capture spike merged to `main` (`575bff7`; D-1–D-4 codified in v1.7) |
 | [WO-008](#wo-008) | **Astra 6.3** | 2 (Audit) | **DONE** | `phase02/audit` | WO-003, WO-004 | Independent Phase 2 audit (`qa/phase02/AUDIT.md`, `7695a56`) — PASS, merged & signed off |
 | [WO-009](#wo-009) | **Fable** | 3 (Audit) | **DONE** | `phase03/audit` | WO-005 | Independent Phase 3 Cycle-1 audit (`qa/phase03/AUDIT.md`, `bf67de6`) — measurable PASS + findings `F-1`–`F-9` |
-| [WO-009B](#wo-009b) | **Fable** | 3 (Delta Audit, **P1**) | **OPEN** | `phase03/audit` | WO-005B | Delta re-audit of `phase03/raw-plates` (`71eadfa`) confirming `F-1`–`F-9` remediation |
-| [WO-010](#wo-010) | **Fable** | 9 (Prep) | **DONE** | `phase09/audio-and-capture` | Phase 2 | PipeWire audio engine (`a01`–`a06`, `L_audio` sync, micro-impulse), `D-4` defaults, `tools/qa-capture.sh` merged to `main` (`5270e87`; `D-1`–`D-6` queued for v1.9) |
-| [WO-011](#wo-011) | **Astra 6.3** | 4 (Prep, **P1**) | **OPEN** | `phase04/processor-and-sixway` | WO-005B | Build & dry-run `scripts/process_plates.py` (PBR AOVs, alpha dilation, vector `ПУСК`) & `scripts/bake_sixway.py` (no `assets/processed/` commit until Phase 3 sign-off) |
+| [WO-009B](#wo-009b) | **Fable** | 3 (Delta Audit) | **DONE** | `phase03/audit` | WO-005B | Delta re-audit of `71eadfa` (`8496440`) — PASS, merged & Phase 3 signed off in v1.9 |
+| [WO-010](#wo-010) | **Fable** | 9 (Prep) | **DONE** | `phase09/audio-and-capture` | Phase 2 | PipeWire audio engine (`a01`–`a06`, `L_audio` sync, micro-impulse), `D-4` defaults, `tools/qa-capture.sh` merged to `main` (`5270e87`; `D-1`–`D-6` ratified in v1.9) |
+| [WO-011](#wo-011) | **Astra 6.3** | 4 (Prep) | **DONE** | `phase04/processor-and-sixway` | WO-005B | `process_plates.py`, `export_plate_aovs.py`, `bake_sixway.py`, `verify_pbr.py` G.4 light-sweep merged to `main` (`3696ef9`, 25/25 unit tests pass) |
+| [WO-012](#wo-012) | **Astra 6.3** | 4 (Final, **P1**) | **OPEN** | `phase04/processed-assets` | Phase 3 | Execute full deterministic Phase 4 production bake into `assets/processed/` + `qa/phase04/VERIFY.md` & `REPORT.md` |
+| [WO-013](#wo-013) | **Fable** | 5–7 (Prep, **P1**) | **OPEN** | `phase05/scene-and-shaders` | v1.9, WO-011 | Contract v1.9 `D-4`/`D-5` zero-stall surface pre-creation, Phase 4 manifest loader, dormant vignette/micro-life, Phase 6 trigger/lid/sabots & Phase 7 PBR/6-way `.qsb` shaders |
 
 ---
 
@@ -272,10 +274,10 @@ While Phases 2–4 assets are in production, build and verify the zero-asset run
 ---
 
 ## WO-005B
-- **Assignee:** **Astra 6.3** (**Priority 1**)
-- **Auditor:** **Fable** (delta re-audit once pushed)
+- **Assignee:** **Astra 6.3**
+- **Auditor:** **Fable**
 - **Phase:** Phase 3 Polish — Remediation of Fable Audit Findings (`F-1`–`F-9`)
-- **Status:** `IN_REVIEW` (`71eadfa` on `phase03/raw-plates` — Lead visual QA, 25-plate/8-pair `verify_assets.py`, and 14/14 tests PASS; awaiting Fable delta audit under `WO-009B`)
+- **Status:** `DONE` (`71eadfa` audited by Fable `8496440`, merged to `main`, Phase 3 signed off in v1.9)
 - **Base / Branch:** `phase03/raw-plates` (`5ebb4bd`) — continue committing on `phase03/raw-plates`
 - **Allowed Paths:** `assets/raw_plates/`, `scripts/`, `qa/phase03/REPORT.md`
 - **Reference Audit:** `origin/phase03/audit:qa/phase03/AUDIT.md` (`bf67de6`)
@@ -339,9 +341,9 @@ Phase 2 mastered 48 kHz 24-bit stereo WAV stems (`assets/audio/a01`–`a06` + `M
 ---
 
 ## WO-009B
-- **Assignee:** **Fable** (Independent Auditor, **Priority 1**)
+- **Assignee:** **Fable** (Independent Auditor)
 - **Phase:** Phase 3 — Delta Re-Audit (`qa/phase03/AUDIT.md`)
-- **Status:** `OPEN`
+- **Status:** `DONE` (`8496440` merged to `main`; Phase 3 signed off in v1.9)
 - **Base / Branch:** `phase03/audit` (`bf67de6`) — append delta section to `qa/phase03/AUDIT.md`
 - **Allowed Paths:** `qa/phase03/AUDIT.md` (append-only)
 - **Audited Commit:** `origin/phase03/raw-plates` @ `71eadfa`
@@ -355,9 +357,9 @@ Phase 2 mastered 48 kHz 24-bit stereo WAV stems (`assets/audio/a01`–`a06` + `M
 ---
 
 ## WO-011
-- **Assignee:** **Astra 6.3** (**Priority 1** parallel prep while Fable executes `WO-009B`)
+- **Assignee:** **Astra 6.3**
 - **Phase:** Phase 4B Prep — Plate Processor, Cycles PBR AOV Exporter, 6-Way Smoke Flipbooks & Vector Typography
-- **Status:** `OPEN`
+- **Status:** `DONE` (`3696ef9` merged to `main`; 14/14 baker tests + 11/11 pipeline tests pass; unblocked into `WO-012`)
 - **Base / Branch:** `phase03/raw-plates` (`71eadfa`, rebased/merged cleanly with `main` scripts) → `phase04/processor-and-sixway`
 - **Allowed Paths:** `scripts/` (do **NOT** commit files into `assets/processed/` or request Phase 4 sign-off until Lead merges & signs off Phase 3, per CONTRACT §9.3)
 - **Governing Specs:** `CONTRACT.md` §1.1, §2.1, §3.1, §4.1–§4.5, §5.2, §9.1–§9.2; `QA_GATES.md` G.2, G.4, G.5, Phase 4
@@ -379,3 +381,65 @@ Build, unit-test, and dry-run (into `/tmp/phase04_dryrun`) the remaining Phase 4
 
 ### Handoff
 Confirm `git status` shows **zero files under `assets/processed/`** on this prep branch, commit `scripts/` only, and push `phase04/processor-and-sixway` to `origin`.
+
+---
+
+## WO-012
+- **Assignee:** **Astra 6.3** (**Priority 1**)
+- **Auditor:** **Fable** (Phase 4 independent audit once pushed)
+- **Phase:** Phase 4 — Final Production Bake (`assets/processed/`, `qa/phase04/VERIFY.md`, `qa/phase04/REPORT.md`)
+- **Status:** `OPEN`
+- **Base / Branch:** `main` (Contract v1.9, Phase 3 signed off) → `phase04/processed-assets`
+- **Allowed Paths:** `assets/processed/`, `qa/phase04/REPORT.md`, `qa/phase04/VERIFY.md` (and `scripts/` only if a minimal bugfix is discovered during the production bake)
+- **Governing Specs:** `CONTRACT.md` §1.3, §2.1, §3.1, §3.2, §4.1–§4.5, §5.2, §9.1–§9.2 (v1.9); `QA_GATES.md` G.1, G.2, G.4, G.5, Phase 4
+
+### Objective
+Phases 1, 2, and 3 are now **signed off and merged on `main`**, and your `WO-011` pipeline (`3696ef9`) is merged on `main`. Execute the official deterministic Phase 4 production bake and deliver all final runtime assets for Fable's Phase 4 audit:
+
+1. **Full Deterministic Production Bake (`assets/processed/`):**
+   - Run `scripts/process_plates.py --all --out-dir assets/processed` cleanly against `main`'s signed-off raw plates (`assets/raw_plates/`, `71eadfa`), Phase 1 `refs/frames/` LUT frames, and Phase 2 `assets/motion_studies/M01_smoke_folds.mp4`.
+   - Confirm every required product (full PBR stacks `_albedo`, `_normal` OpenGL +Y, `_rough`, `_metal`, `_height`, `_ao`, `_shadowcatch`, `_matid`; panel `_emissive` `ПУСК` + stencil markings; `bluenoise_256.png` + power spectrum SVG/JSON; toroidal `curl` + height erosion; `thermal_lut` 16-bit PNG + JSON sidecar + EXR archive master with `peak_linear > 1.0`; 6-way smoke flipbooks `sixway_RLT`/`BBF`/`density`/`emissive` + `sixway.json`) is present and registered in `assets/processed/MANIFEST.json` with full §9.2 provenance, `upscale_factor: 1.0`, and SIL OFL 1.1 font filenames & SHA-256 digests.
+   - Verify `K00_master_key_art` is strictly excluded from `assets/processed/`.
+2. **Independent Determinism & Complete Gate Verification:**
+   - Run a second fresh bake into a scratch directory (`/tmp/phase04_repeat`) and run `scripts/test_phase04_pipeline.py --compare assets/processed /tmp/phase04_repeat -v` proving **byte-identical reproducibility** across all 137 products, manifest, and sidecars.
+   - Run `scripts/verify_assets.py --complete --manifest assets/processed/MANIFEST.json --out-dir qa/phase04` (**must exit 0**: 0 halo components ≥ 4 px across `#000000`, `#555555`, `#FFFFFF`, `#FF8800`; 0 tiling seam failures; premultiplication validity PASS; G.4 directional light-sweep & back-lit interior rise ≤ 10% PASS for every PBR normal map).
+   - Run `scripts/test_phase04_bakers.py -v` (with `refs/frames` linked so `test_real_register_when_available` runs, not skipped) and `scripts/test_phase04_pipeline.py -v`.
+3. **Phase 4 Owner Report (`qa/phase04/REPORT.md` & `qa/phase04/VERIFY.md`):**
+   - Commit `assets/processed/`, `qa/phase04/VERIFY.md`, and `qa/phase04/REPORT.md` (recording exact commands, timings, product counts, LUT join/peak metrics, blue-noise low-to-high FFT ratio, font licences, G.2/G.4 results, and byte-identical repeat-bake proof; ensure `qa/phase04/contact/` PNGs remain **gitignored**).
+   - Push `phase04/processed-assets` to `origin` and report commit hash + summary to Lead.
+
+---
+
+## WO-013
+- **Assignee:** **Fable** (**Priority 1** parallel track while Astra bakes `WO-012`)
+- **Phase:** Phase 5–7 Runtime Engine & Shader Prep (Contract v1.9 `D-4`/`D-5` + Processed Texture Contract)
+- **Status:** `OPEN`
+- **Base / Branch:** `main` (Contract v1.9) → `phase05/scene-and-shaders`
+- **Allowed Paths:** `src/`, `tools/`, `qa/phase05/PREP_SHADERS.md` (do **NOT** touch `docs/`, `scripts/`, or `assets/`; prep notes only — Phase 5 sign-off will follow Phase 4 sign-off per CONTRACT §9.3)
+- **Governing Specs:** `CONTRACT.md` §1.1–§1.3, §2.1–§2.3, §3.1–§3.6, §4.1, §5.1–§5.4, §7.1–§7.4, §8 (v1.9); `TIMELINE_CUES.md` §4 (v1.9); `scripts/phase04.md` (Texture Contract); `QA_GATES.md` Phases 5–8, G.3–G.9
+
+### Objective
+While Astra runs the final Phase 4 production bake (`WO-012`), `scripts/phase04.md` and `scripts/plate_materials.py` on `main` lock the exact `assets/processed/` texture contract, and Contract v1.9 ratifies your `WO-010` `D-1`–`D-6` rulings. Build and test the live scene/shader engine so that as soon as Phase 4 signs off, Phases 5–7 drop straight onto `assets/processed/`:
+
+1. **Contract v1.9 `D-4` & `D-5` Integration (`src/`):**
+   - Parse `C16.params` (`audio_gain_db: -2.0`, `audio_fade_ms: 50`) directly from `docs/TIMELINE_CUES.md` instead of hardcoded constants in `src/app/audio.cpp`.
+   - **Zero-stall pre-created transient surfaces (`D-5`):** pre-create and warm the DP-1 breakout `overlay` and side-flash (`HDMI-A-1`, `DP-2`) `LayerShellQt` surfaces at startup in a dormant transparent (`α = 0`), empty-input, non-drawing state so activating them at `C00` and `C09` causes **zero GUI-thread stalls > 8.33 ms** (eliminating the 30–167 ms map stall measured in `WO-010`), while preserving `< 2 %` idle GPU load and G.8 zero-focus/click-through guarantees.
+2. **Phase 4 Manifest Asset Loader & Phase 5 Dormant Scene (`src/`):**
+   - Load `assets/processed/MANIFEST.json` cleanly via `RawTexture` (`QImage::Format_RGBA64_Premultiplied`, zero re-premultiply, linear FP16 scene chain, single sRGB/linear decode discipline; nearest filtering on R8 `_matid`; calibrated `_height` linear decode `metres_min + R * (metres_max - metres_min)`; `thermal_lut` normalized PNG × `peak_linear`).
+   - Implement the dormant Plesetsk composition (`P00_sky` + `P02_pad_open` + closed `P03_lid_closed` on the `A01`/`A03` collar), soft-feathered **blue-noise-dithered borderless vignette** (`G.3`), and judder-free **idle micro-life** (subtle overcast sky drift, gentle birch/spruce canopy sway, subtle wet-puddle ambient shimmer).
+   - Add a GPU readback self-check helper covering G.5(a)/(b)/(c) (premultiplied edge texel ±1 LSB, 3 `thermal_lut` entries ≤ 1e-3, 16-bit upload precision) and idle-match helper comparing `P02 + P03` against `P01_pad_dormant` (mean ΔE2000 ≤ 2, p99 ≤ 5).
+3. **Phase 6 Trigger State Machine, Projective Lid & Ballistic Sabots (`src/`):**
+   - Implement `A05` hover 200 ms fade-in (`P08` + `P09`), Click 1 projective-hinge guard flip (`P09`→`P10` with velocity motion blur, `a01_guard_clack`, backlit `ПУСК` `_emissive`, 2.0 s hover-exit auto-close), Click 2 detent commit (`C00`, `P11`), and click-ignore while launching.
+   - Implement projective 3D-hinge blast-lid swing (`P03` → `P05` edge-on → `P04` open, tracking Phase 1's locked `142.3°` stop / `143.5°` overshoot and `C16` close with smooth cross-blend ≤ 5% luminance delta, zero 2D in-plane rotation).
+   - Implement mortar ejection (`14.06 m/s` on launch axis `x = 0.4555`, `C08` collar occlusion) and deterministic 5-strip ballistic sabot kinematics (`P07_sabot_1..5`, gravity × `162.9 px/m`, quadratic drag, tumble spin, 180° shutter velocity motion blur).
+4. **Phase 7 Linear HDR PBR, 6-Way Smoke, Relighting, Shockwave & Sub-Pixel Micro-Impulse (`.qsb` shaders):**
+   - Precompile GLSL 440 `.qsb` shaders for:
+     - **GGX + Schlick PBR + 1-bounce relighting:** `matid == 1` wet puddles produce crisp elongated amber specular streaks (`> 1.0` linear) from fireball & rising plume; `matid == 2` dry concrete produces broad diffuse only; 1-bounce warm bounce illuminates apron, open lid underside, vent domes, masts, and treeline (zero Blinn-Phong, Ban #3).
+     - **Collar fireball + 6-way self-shadowed smoke (`sixway_RLT`/`BBF`/`density`/`emissive` + `curl`):** every fire/smoke colour exclusively sampled from `thermal_lut` (zero hardcoded fire RGB, Ban #3), inner sodium-orange folds + cold ochre-grey outer billows, capped volumetric fog (≥ 85% mast/treeline contrast).
+     - **Optical & physical post:** C06/C09 refractive shockwave (≤ 6 px, widget scene buffer only), C11–C15 convective heat haze (≤ 2 px, widget scene buffer only), and sub-pixel shader offset for the 150 ms micro-impulse (`WO-010` §3.5).
+     - **Breakout layer split & side-monitor flash:** prepare overlay-only draw list (hull, sabots, fireball, smoke, bloom, radial HDR amber spill) vs. widget-only base + relighting (zero double draw).
+
+### Verification & Handoff
+- Clean Ninja build (0 warnings/errors), all `ctest` unit tests passing, `tools/check-cues.py` passing, `tools/check-audio.py` passing (now reading `C16.params` from `TIMELINE_CUES.md`), `D-5` test proving **0 GUI-thread stalls > 8.33 ms at `C00` and `C09`**, and G.9 Ban List grep clean (`0` hits).
+- Optional smoke test: you may locally run Astra's `scripts/process_plates.py --all --out-dir /tmp/fable_p4_preview` to verify live loading against real Phase 4 textures, keeping `assets/` untouched in git.
+- Record verification outputs in `qa/phase05/PREP_SHADERS.md`, commit (`src/`, `tools/`, `qa/phase05/PREP_SHADERS.md` only), and push `phase05/scene-and-shaders` to `origin`.

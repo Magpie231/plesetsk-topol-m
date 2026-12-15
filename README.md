@@ -5,8 +5,8 @@ A 1:1 photorealistic KDE Plasma 6 desktop widget of an **RT-2PM2 Topol-M** silo 
 4K / 120 Hz HDR, and breaks out over the desktop through a click-through Wayland layer-shell
 overlay.
 
-> **Status: Phases 1 & 2 signed off (Contract v1.8); Phase 4 bakers & Phase 5 Wayland/HDR scaffold merged on `main`.**
-> Phase 3 (`WO-005`) is **OPEN** for Astra 6.3 via Blender 5.2.3 LTS headless Cycles native 4K rendering (`3840×2160`, `upscale_factor = 1.0`).
+> **Status: Phases 1–3 signed off (Contract v1.9); Phase 4B pipeline, Phase 5 Wayland/HDR scaffold & Phase 9A PipeWire/capture prep merged on `main`.**
+> Phase 4 final production bake (`WO-012`, Astra 6.3) and Phase 5–7 engine/shader prep (`WO-013`, Fable) are **OPEN** on `main`.
 > - **Production Bible:** **[`docs/CONTRACT.md`](docs/CONTRACT.md)** (where anything disagrees, the contract wins).
 > - **Active Work Orders (for all agents):** **[`docs/WORK_ORDERS.md`](docs/WORK_ORDERS.md)** — scan `origin/main:docs/WORK_ORDERS.md` for `OPEN` work orders assigned to your role.
 
@@ -79,7 +79,7 @@ and the lead merges.
 |---|---|---|---|
 | 1 | Frame-by-frame dissection of `aLLJIVimP7M`; lock `CUES(t)`, anchors, camera solve | Astra 6.3 / Lead | ☑ |
 | 2 | Mastered foley stems + Neon smoke/sabot motion studies | Lead / Gemini (Neon) | ☑ |
-| 3 | 4K-target `#000000` matte plates + peak-ignition Master Key Art | Astra 6.3 (v1.6) | ☐ |
+| 3 | 4K-target `#000000` matte plates + peak-ignition Master Key Art | Astra 6.3 (v1.6) | ☑ |
 | 4 | 4K processing, PBR stack, curl + 6-way maps, HDR thermal LUT, `ПУСК` typography, 4-background verify | Astra 6.3 | ☐ |
 | 5 | Dormant 2.5D scene, dithered vignette, idle micro-life, native 4K still QA | Fable | ☐ |
 | 6 | Guard state machine, ~125° lid swing, mortar ejection, ballistic sabots | Fable | ☐ |

@@ -1,6 +1,6 @@
 # QA_GATES — Pass/Fail Sign-off, Phases 1–10
 
-> **Status:** v1.7, Phases 1–2 signed off · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
+> **Status:** v1.9, Phases 1–3 signed off · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
 > Owners, auditors and dependencies are listed in CONTRACT §6.
 
 ## How a gate works
@@ -107,30 +107,33 @@ study that is a re-cut of `aLLJIVimP7M` rather than an isolated study.
 **Owner** Astra 6.3 (delegated per CONTRACT v1.6) · **Auditor** Fable · **Depends on** 1
 
 Pass:
-- [ ] Plates P00–P11 and K00 (CONTRACT §9.1) are delivered with a manifest. The model/version
-      and prompt are recorded.
-- [ ] Every long edge is ≥ 2048 px (CONTRACT §4.5).
-- [ ] Isolated plates sit on pure `#000000`: the background is RGB (0,0,0) outside a 4 px
-      margin of the subject.
-- [ ] `_white` companions are delivered for P07 (every strip), P09 and P10, aligned with their
-      `#000000` partners within ≤ 1 px.
-- [ ] 4–6 sabot strips are delivered, and the count matches the Phase 1 observation. The count
-      is then locked.
-- [ ] Shadows, contact shadows, specular hot spots, lens flares, fire, smoke and glow are absent
-      from all P-plates (Ban #2).
-- [ ] **Zero text or glyph-like marks** anywhere, Cyrillic or otherwise (Ban #5).
-- [ ] The scale and perspective of P01/P02 match the Phase 1 camera solve: horizon within ±0.5 %
-      of frame height.
-- [ ] K00 matches the reference peak-ignition look, and is labelled look-target only.
+- [x] Plates P00–P11 and K00 (CONTRACT §9.1) are delivered with a manifest. The model/version
+      (`Blender 5.2.3 LTS headless Cycles`, v1.8) and prompt/script provenance are recorded.
+- [x] Every long edge is ≥ 2048 px (CONTRACT §4.5): all 25 plates native 4K (`3840×2160` landscape
+      and `2160×3840` portrait for stage-scale `P06_hull`, `upscale_factor = 1.0`).
+- [x] Isolated plates sit on pure `#000000`: the background is RGB (0,0,0) outside a 4 px
+      margin of the subject (25/25 pass in `verify_assets.py --audit-phase3`).
+- [x] `_white` companions are delivered for P06, P07 (all 5 strips), P09 and P10 (8 pairs),
+      aligned with their `#000000` partners within ≤ 1 px (`0 px` silhouette difference on all 8).
+- [x] 4–6 sabot strips are delivered, and the count matches the Phase 1 observation. The count
+      is now **locked at 5** (`P07_sabot_1..5`).
+- [x] Shadows, contact shadows, specular hot spots, lens flares, fire, smoke and glow are absent
+      from all P-plates (Ban #2; unlit diffuse emission shaders only; 24/24 P-plates re-rendered
+      byte-identically by Auditor).
+- [x] **Zero text or glyph-like marks** anywhere, Cyrillic or otherwise (Ban #5).
+- [x] The scale and perspective of P01/P02 match the Phase 1 camera solve: horizon within ±0.5 %
+      of frame height (`0.5621` vs `0.5625`); `L01`–`L05` ΔE00 `0.83–3.25` (all ≤ 6).
+- [x] K00 matches the reference peak-ignition look (`L06` ΔE00 `2.43`, `R07` `2.15`, retained from
+      `5ebb4bd` under Lead fallback), and is labelled `role: look_target_only`.
 
 Auto-fail: any text; any baked shadow or fire in a P-plate; a missing `_white` companion for a
 near-black or translucent subject.
 
 | Role | Name | Date | Commit |
 |---|---|---|---|
-| Owner | | | |
-| Auditor | | | |
-| Lead | | | |
+| Owner | Astra 6.3 (`qa/phase03/REPORT.md`, `WO-005` + `WO-005B`) | 2026-12-16 | `71eadfa` |
+| Auditor | Fable (`qa/phase03/AUDIT.md`, `WO-009` + `WO-009B`) | 2026-12-16 | `8496440` (audited `71eadfa`) |
+| Lead | Magpie231 (Lead, v1.9 sign-off) | 2026-12-16 | `71eadfa` |
 
 ---
 
@@ -278,8 +281,9 @@ un-bloomed point light; banding in the smoke.
 
 Pass:
 - [ ] The overlay matches CONTRACT §7.1: overlay layer, DP-1, full output, empty input region,
-      keyboard `none`, mapped only C00 → C17. Its mapping is pixel-identical to the widget's
-      (an offset test pattern shows 0 px error).
+      keyboard `none`, active only C00 → C17 (pre-created dormant/α=0 at startup per v1.9 D-5 so
+      C00/C09 activation causes zero GUI-thread stalls). Its mapping is pixel-identical to the
+      widget's (an offset test pattern shows 0 px error).
 - [ ] The layer split is respected: the hull, sabots, fireball, smoke, bloom and spill are
       drawn only on the overlay. A per-surface debug capture shows no double draw.
 - [ ] The hull, strips and smoke pass over open windows **and** Plasma panels. There is no
@@ -290,8 +294,8 @@ Pass:
       right edge of HDMI-A-1 and the left edge of DP-2), active C09 → C12, synced within ±1
       refresh of that output, dithered, with ≤ 3 flashes in any 1 s window.
 - [ ] **G.8 passes** (focus and click-through). **G.6 passes** with all four surfaces mapped.
-- [ ] After C17 every transient surface is unmapped and the idle budget is restored
-      (G.6 idle).
+- [ ] After C17 every transient surface returns immediately to dormant/α=0 (or unmapped) with
+      zero active redraws and the idle budget is restored (G.6 idle).
 - [ ] No ScreenCast or portal capture is used anywhere.
 
 Auto-fail: any focus change or lost input event; hardcoded monitor side or orientation;
@@ -341,8 +345,9 @@ Pass:
 - [ ] `tools/qa-capture.sh` records DP-1 at native **3840×2160, 120 fps**, with audio, for a
       full C00 → C17 sequence, captured after a fresh login (first-launch hitch check). The
       container reports 3840×2160 and 120 fps, and the sha256 is recorded.
-- [ ] **Zero dropped frames**: frame-timestamp analysis of the capture shows no interval
-      > 1.5 × 8.33 ms, cross-checked against the `QSG_RENDER_TIMING` log for the same run.
+- [ ] **Zero dropped frames**: frame-timestamp analysis of the capture's `.frames.csv` sidecar
+      (v1.9 D-6) shows no interval > 1.5 × 8.33 ms, cross-checked against the `QSG_RENDER_TIMING`
+      log for the same run.
 - [ ] **Zero haloing**: G.2 is re-run on the final assets, and capture crops at every hull,
       strip, guard and overlay edge are reviewed.
 - [ ] **Zero banding**: G.3 passes on all four gradient masks in the capture.

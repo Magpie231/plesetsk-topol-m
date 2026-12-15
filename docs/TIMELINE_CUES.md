@@ -299,7 +299,7 @@ cues:
     ref: null
     derived: true
     anchor: A02_lid_hinge_axis
-    params: {curve: smoothstep, angle_curve: [[0, 142.3], [180, 0]]}
+    params: {curve: smoothstep, angle_curve: [[0, 142.3], [180, 0]], audio_gain_db: -2.0, audio_fade_ms: 50}
     audio: a03_hatch_hydraulics
     phase: 6
   - id: C17
@@ -330,7 +330,8 @@ base remains inside the silo collar). The five tracked sabot strips use the list
 (`max + 135 = 154 = C07.dur_ticks`). Fire colours come exclusively from `thermal_lut`. Shockwave
 and heat-haze caps remain 6 px and 2 px. The overlay runs `C00`→`C17`, side-monitor flash
 `C09`→`C12`, and `C16` reverses the measured resting open angle (`142.3°`) back to `0°` after `C14`
-and `C15` finish.
+and `C15` finish, with `C16` audio gated at `audio_gain_db: -2.0` and `audio_fade_ms: 50`
+(CONTRACT v1.9, resolving `WO-010` D-4).
 
 ## 5. Reference sample register (Phase 1 → Phase 4 hand-off)
 
