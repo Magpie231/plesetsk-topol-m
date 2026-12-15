@@ -100,7 +100,13 @@ class Cast:
             tail = f"{ENCODERS[a.encode]} ! identity name=enc ! mux. matroskamux name=mux ! filesink location={a.out}"
             if a.audio:
                 tail += " pulsesrc device=@DEFAULT_MONITOR@ ! audioconvert ! flacenc ! queue ! mux."
-        desc = f"pipewiresrc name=src fd={fd} path={int(node)} do-timestamp=true ! queue max-size-buffers=16 ! {tail}"
+        # A bare `path=<node>` fails with "target not found" on PipeWire 1.6 /
+        # WirePlumber 0.5.21: the stream must also declare itself a video
+        # capture stream before the session manager links it to KWin's node.
+        src_args = (f'fd={fd} path={int(node)} '
+                    'stream-properties="p,media.class=(string)Stream/Input/Video,media.type=(string)Video,'
+                    'media.category=(string)Capture,media.role=(string)Screen"')
+        desc = f"pipewiresrc name=src {src_args} do-timestamp=true ! queue max-size-buffers=16 ! {tail}"
         print("pipeline:", desc)
         self.pipe = Gst.parse_launch(desc)
         src = self.pipe.get_by_name("src")

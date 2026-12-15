@@ -9,7 +9,7 @@ RX 7900 XT, DP-1 3840×2160 @ 120 Hz with HDR enabled.
 
 | # | Item | Detail |
 |---|---|---|
-| D-1 | **Capture backend for Phase 10 (CONTRACT §6 blocker)** | I recommend the portal ScreenCast → PipeWire → GStreamer path, but I could not measure it: it needs one click in KDE's share dialog (§4). Run `tools/capture-spike.py` once at the desk and I will add the numbers. |
+| D-1 | **Capture backend for Phase 10 (CONTRACT §6 blocker)** | Portal ScreenCast → PipeWire → GStreamer captures DP-1 at 3840×2160 and up to 120 fps, unattended after one consent (§4). It is the only candidate that works. Three things are open: 7 % of frame intervals were late, the stream is 8-bit SDR, and the VA-API encode step is not clean yet. |
 | D-2 | **How HDR is negotiated** | Qt's swap-chain report alone is misleading on this host. The working path sets the colour space on the window as well (§3). This should be written into CONTRACT §1.2. |
 | D-3 | **G.5(c) "≥ 16-bit effective precision on GPU"** | Not reachable inside the RGBA16F chain the contract mandates: a half float has 11 significant bits. Textures are exact (§2.3). The gate wording needs to say which stage it measures. |
 | D-4 | **Envelopes that start above zero** | `C01.opacity` and `C08.occlusion` begin at 1. The loader returns 0 before the first cue that carries an envelope. Phase 6 needs the intended value before `C01` and `C08` stated in `TIMELINE_CUES.md`. |
@@ -161,27 +161,42 @@ The third row is the failure: 108 is the linear value of 174 shown as if it were
 | `wf-recorder` 0.6.0 | Earlier (CONTRACT §6) | Does not run: KWin has no `wlr-screencopy`. |
 | Spectacle 6.7.4 command line, `spectacle -b -n -R s -o FILE` | Twice | **No file produced.** The process either exited at once or ran until killed. There is no documented way to stop a background recording, and screen mode expects a screen to be picked. Not automatable as it stands. |
 | `ffmpeg -f kmsgrab` | Once | Fails to open the device. It needs `CAP_SYS_ADMIN`, and `ffmpeg` has no capability set. It would also bypass KWin's compositing of HDR. |
-| Portal ScreenCast → PipeWire → GStreamer `pipewiresrc` | Up to the consent dialog | The portal (ScreenCast v5, KDE backend) offers monitor sources, and `pipewiresrc`, `vah265enc`, `vah264enc`, `vaav1enc`, `matroskamux` and `pulsesrc` are installed. `Start` opens KDE's share dialog. Nobody answered it within 12 s, so **no stream and no frame-rate figures were obtained.** |
+| Portal ScreenCast → PipeWire → GStreamer `pipewiresrc` | Measured, with the lead at the desk for the one consent click | **Works.** See below. |
 | OBS 33.0.3 | Not run | Its PipeWire source uses the same portal and dialog, and it is configured through its GUI. It adds nothing that the GStreamer path lacks for a scripted capture. |
 
-**Recommendation (provisional): portal ScreenCast → PipeWire → GStreamer.** It is the only
-candidate that runs on KWin without extra privileges and can be scripted: the portal returns a
-restore token (`persist_mode = 2`), so after one consent `tools/qa-capture.sh` can start
-without a dialog. Audio comes from the default sink monitor through `pulsesrc` on the same
-pipeline clock, which is what an A/V sync measurement needs.
+### Portal path, measured (`tools/capture-spike.py`)
 
-It stays provisional until these are measured, which takes one click:
+Source: the scaffold's calibration pattern running a full sequence on DP-1, 10 s windows.
+PipeWire 1.6.12, WirePlumber 0.5.21, GStreamer 1.28.10.
 
-```sh
-build/src/plesetsk-topol-m --test-pattern --fire-after 2000 --quit-after-sequence &   # 120 Hz damage on DP-1
-tools/capture-spike.py --seconds 10                                # raw: size, format, fps, late frames
-tools/capture-spike.py --seconds 10 --encode h265 --audio --out /tmp/spike.mkv
-```
+| Run | Stream | Frames | Mean rate | Median interval | Max interval | Intervals over 12.5 ms |
+|---|---|---:|---:|---:|---:|---:|
+| Raw 1 | 3840×2160, DMA-BUF `AR24` | 1104 in 9.88 s | 111.7 fps | 8.33 ms | 25.0 ms | 82 (7.43 %) |
+| Raw 2 | same | 1241 in 10.71 s | 115.8 fps | 8.33 ms | 25.0 ms | 88 (7.10 %) |
+| H.265 + audio | same | 1203 in 10.68 s | 112.5 fps | 8.33 ms | 100.0 ms | 78 (6.49 %) |
 
-Open questions those runs answer: whether the stream is 3840×2160, whether it reaches 120 fps
-with zero intervals over 12.5 ms, whether the VA-API encoder keeps up, and what pixel format
-KWin sends for an HDR output. If the stream is SDR-only, the Phase 10 colour comparison has to
-allow for KWin's tone mapping, and that would need an amendment.
+- **Resolution:** native 3840×2160, zero-copy DMA-BUF, maximum rate 120/1.
+- **Automation:** viable. After the first consent the portal's restore token started every
+  later run with no dialog.
+- **Late frames: about 7 % of intervals exceed 12.5 ms.** KWin sends frames on damage, so this
+  figure cannot tell capture drops from frames the scaffold itself presented late. Phase 10
+  allows zero. It needs the scaffold's own presentation timing (Phase 5, G.6) before it can be
+  attributed.
+- **Colour: the stream is 8-bit `AR24`, so SDR.** KWin tone-maps the HDR output for the cast. The
+  Phase 10 comparison against `K00` would be made on KWin's SDR rendition, not on the HDR
+  signal. That needs a contract decision.
+- **Encode: not clean.** `vah265enc` at defaults kept pace (1203 of 1203 frames encoded) and
+  muxed audio from the sink monitor, but the file was 744 MB for 10 s and only 865 frames
+  decoded (missing-reference errors). One retry with B-frames off did not finish and was
+  killed. Audio arrived as mono 44.1 kHz FLAC; it needs explicit caps. A/V sync was not
+  measured.
+- **Trap:** a bare `pipewiresrc path=<node>` fails with "target not found". It attached once
+  the stream declared `media.class=Stream/Input/Video` and the capture role; the tool does this.
+
+**Recommendation: portal ScreenCast → PipeWire → GStreamer.** It is the only candidate that
+captures KWin at native 4K without extra privileges and can be scripted. Before Phase 10 it
+needs: a working encoder setting (or raw capture to a fast disk and an offline encode), the
+late-frame figure attributed, an A/V sync measurement, and a ruling on SDR capture.
 
 ## 5. Other notes for later phases
 
