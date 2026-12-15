@@ -1,6 +1,6 @@
 # CONTRACT — Plesetsk Topol-M Production Bible
 
-> **Status:** Contract v1.0, bootstrap (Phase 0) · 2026-12-15
+> **Status:** Contract v1.5, Phase 1 signed off · 2026-12-16
 > **Authority:** This file is the single source of truth for the project. Where any other file
 > (README, code comment, agent prompt, chat message) disagrees with it, this file wins.
 > **Keywords:** MUST / MUST NOT / SHOULD are used as in RFC 2119. Every MUST is enforced by a
@@ -200,7 +200,7 @@ Puddle extents are painted from the reference, not generated procedurally.
      (g ≈ +0.6) mixed with a back lobe (g ≈ −0.2), self-shadowed by marching density toward
      the emitter.
 - Required look: the fireball core lights the **inner smoke folds incandescent orange**, while
-  the outer billows stay **cold, dense ochre-grey**. Reference frames: `aLLJIVimP7M` **`00:24`**
+  the outer billows stay **cold, dense ochre-grey**. Reference frames: `aLLJIVimP7M` **`00:24.560`**
   and **`00:32`**.
 
 ### 3.2 Reference-sampled 1D HDR thermal LUT
@@ -208,7 +208,7 @@ Puddle extents are painted from the reference, not generated procedurally.
   - Domain u ∈ [0, 1], meaning thermal age: 0 = blackbody core, 1 = cooled smoke. There are
     1024 samples.
   - Bands: **blackbody core (> 3000 K, white-amber)** → **mid-plume sodium-orange**
-    (`00:24` / `00:30`) → **cooling ochre-brown smoke** (`00:32`).
+    (`00:24.560` / `00:30`) → **cooling ochre-brown smoke** (`00:32`).
   - Storage: a **16-bit linear PNG** plus a sidecar `thermal_lut.json` holding `peak_linear`
     (stored value × `peak_linear` = linear radiance), the kelvin↔u mapping, and the source
     frame list. The OpenEXR half-float master is kept for archive.
@@ -374,7 +374,7 @@ conversion. A GPU readback check of a known edge texel is part of gate G.5.
 - **No first-launch hitch:** all shaders are precompiled `.qsb`. Pipelines and the overlay
   surface's render resources are warmed at startup, and the first launch after login MUST
   meet the same frame-time gate as the tenth.
-- After the sequence ends (C16) the overlay and side-flash surfaces are unmapped, and the
+- After the sequence ends (C17) the overlay and side-flash surfaces are unmapped, and the
   widget returns to the idle budget.
 
 ### 5.2 Strict directory ownership
@@ -384,7 +384,7 @@ conversion. A GPU readback check of a known edge texel is part of gate G.5.
 | `assets/raw_plates/` | **Gemini (Banana)**: shadowless `#000000` matte plates and Master Key Art | read-only |
 | `assets/motion_studies/` | **Gemini (Neon)**: isolated smoke/sabot motion reference clips. Binaries are gitignored; `MANIFEST.json` is tracked | read-only |
 | `assets/processed/` | **Astra 6.3**: 4K alpha-dilated premultiplied RGBA, PBR maps, curl and 6-way maps, thermal LUT, blue noise, typography composites | read-only |
-| `scripts/` | **Astra 6.3**: `process_plates.py`, `verify_assets.py`, `bake_lut.py`, `bake_sixway.py`, `bake_curl.py`, `bake_bluenoise.py` | read-only |
+| `scripts/` | **Astra 6.3**: `process_plates.py`, `verify_assets.py`, `bake_lut.py`, `bake_sixway.py`, `bake_curl.py`, `bake_bluenoise.py` (Phase 1 scripts `scripts/*phase01*.py` co-owned with **Lead** per v1.4) | read-only |
 | `src/` | **Fable**: Qt6 QML, qsb GLSL shaders, layer-shell breakout, PipeWire audio | read-only |
 | `tools/` | **Fable**: `snap-stage.sh`, `qa-capture.sh`, `install.sh` (`--rollback`) | read-only |
 | `assets/audio/` | **Project lead (`Magpie231`)**, until delegated by amendment: Phase 2 foley stems | read-only |
@@ -411,32 +411,70 @@ issue or PR comment addressed to the owner.
   height. These feed the §2.2 view vectors, §2.1 `_height` calibration and §3.5 ballistics.
 
 ```yaml anchors
-version: 0            # bump on every lock; Phase 1 sets version 1
-locked: false         # Locked in Phase 1
+version: 1
+locked: true
 canvas: {output: DP-1, width_px: 3840, height_px: 2160, space: S}
 scale:
-  px_per_m: null      # Locked in Phase 1 (hull length / measured hull px)
+  px_per_m: 162.9     # Locked in Phase 1: S01 first-stage hull width 101.0 px (720p) = 303.0 px (4K) / 1.86 m
   hull_length_m: 22.7
   hull_diameter_m: 1.86
 camera:
-  horizon_y: null     # Locked in Phase 1
-  principal_point: null
-  vfov_deg: null
-  height_m: null
+  horizon_y: 0.5625   # Locked in Phase 1: S01 y=405 px (apron edge VP y=410.1 px & flat treeline base)
+  principal_point: [0.5, 0.5]
+  vfov_deg: 52.9      # Locked in Phase 1: f_720=723.6 px from collar foreshortening ry/rx=51/208 (beta=14.19 deg)
+  height_m: 3.37      # Locked in Phase 1: range D=13.33 m to silo center, h=D*tan(14.19 deg)
 anchors:
-  A01_silo_center:      {type: point,    xy: null}                                   # Locked in Phase 1
-  A02_lid_hinge_axis:   {type: segment,  a: null, b: null}                           # hinge pivot line of the blast lid
-  A03_collar_rim:       {type: ellipse,  center: null, rx_px: null, ry_px: null, rot_deg: null}
-  A04_mast_bases:       {type: points,   xy: []}                                     # one per lattice mast, left to right
-  A05_hover_trigger:    {type: rect,     xywh: null}                                 # bottom-right hotspot = toggle housing extent
-  A06_sabot_spawn_ring: {type: ellipse,  center: null, rx_px: null, ry_px: null, rot_deg: null}
-  A07_ignition_origin:  {type: point,    xy: null}                                   # collar-level fireball centre
-  A08_vent_domes:       {type: points,   xy: []}                                     # twin mushroom vent domes, left to right
-  A09_treeline:         {type: polyline, xy: []}                                     # relighting / fog boundary
+  # Measured directly on S01 frames 0, 180 and 225-235 in scene space S (3x display map to 3840x2160).
+  A01_silo_center:      {type: point, xy: [0.45, 0.8167]}
+  A02_lid_hinge_axis:   {type: segment, a: [0.2797, 0.7778], b: [0.3078, 0.8639]}
+  A03_collar_rim:       {type: ellipse, center: [0.4484, 0.8167], rx_px: 624, ry_px: 153, rot_deg: -1.0}
+  A04_mast_bases:       {type: points, xy: [[0.0063, 0.6583], [0.9828, 0.6833]]}
+  A05_hover_trigger:    {type: rect, xywh: [0.875, 0.85, 0.1, 0.1]}
+  A06_sabot_spawn_ring: {type: ellipse, center: [0.4555, 0.825], rx_px: 204, ry_px: 51, rot_deg: -1.0}
+  A07_ignition_origin:  {type: point, xy: [0.4555, 0.7833]}
+  A08_vent_domes:       {type: points, xy: [[0.2914, 0.7708], [0.5359, 0.75]]}
+  A09_treeline:         # S01 frame 0, upper canopy envelope
+    type: polyline
+    xy:
+      - [0, 0.524]
+      - [0.086, 0.519]
+      - [0.111, 0.431]
+      - [0.132, 0.508]
+      - [0.162, 0.420]
+      - [0.184, 0.428]
+      - [0.188, 0.51]
+      - [0.262, 0.496]
+      - [0.30, 0.522]
+      - [0.354, 0.528]
+      - [0.372, 0.478]
+      - [0.39, 0.524]
+      - [0.67, 0.526]
+      - [0.72, 0.536]
+      - [0.74, 0.518]
+      - [0.81, 0.544]
+      - [0.867, 0.544]
+      - [0.883, 0.462]
+      - [0.895, 0.531]
+      - [0.934, 0.471]
+      - [0.97, 0.49]
+      - [0.991, 0.444]
+      - [1, 0.476]
 ```
 
 `A01`–`A06` are the anchors required by the brief. `A07`–`A09` are needed by §2.3, §3.4 and the
 fog cap, and are locked at the same time.
+
+**Phase 1 Lead compositing rulings (v1.5, resolving Fable audit F-2, F-4, F-5):**
+- **Concentricity split (F-2):** The blast lid (`P03`–`P05`) and collar (`P02`) align to
+  `A01_silo_center` / `A03_collar_rim` (`x = 0.4500/0.4484`) and `A02_lid_hinge_axis`. The Topol-M
+  hull (`P06`), sabot spawn ring (`A06_sabot_spawn_ring`) and ignition origin (`A07_ignition_origin`)
+  align to the measured launch axis `x = 0.4555` (21 px right of `A01` at 4K, matching recessed
+  canister parallax in `S01 f0225–f0235`).
+- **Right mast (`A04`, F-4):** Left mast `[0.0063, 0.6583]` is measured in `S01`; right mast
+  `[0.9828, 0.6833]` is an authored symmetric edge placement for the 4K composition (`S01`'s right
+  mast lies just outside frame).
+- **Camera tolerance (F-5):** Phase 5–7 shaders treat `vfov_deg` as `52.9° ± 5°` and `horizon_y`
+  as `0.5625 ± 0.01` (no lens distortion modelled).
 
 ### 5.4 Hard Ban List (zero shortcuts)
 1. **Never draw 3D architecture, concrete pads, trees, or missile hulls procedurally in raw
@@ -465,7 +503,7 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
 
 | # | Phase | Owner | Auditor | Depends on |
 |---|---|---|---|---|
-| 1 | Frame-by-frame dissection of `aLLJIVimP7M`; locked `TIMELINE_CUES.md`; normalised anchors and camera solve | Astra 6.3 (analysis; the lead merges the `docs/` changes) | Fable | — |
+| 1 | Frame-by-frame dissection of `aLLJIVimP7M`; locked `TIMELINE_CUES.md`; normalised anchors and camera solve | Astra 6.3 (editorial/colour) & Lead (kinematics/camera/lock, per v1.4) | Fable | — |
 | 2 | Mastered PipeWire foley stems (guard clack, detent thud, hatch hydraulics, mortar thump, solid-motor roar + sub-bass) and Neon smoke/sabot motion studies | Lead (stems); Gemini (Neon) (studies) | Astra 6.3 | 1 |
 | 3 | Banana 4K-target shadowless `#000000` matte plates (dormant pad, open silo/lid, Topol-M hull, 4–6 curved sabot strips, flip-guard toggle states) and 1:1 peak-ignition Master Key Art | Gemini (Banana) | Astra 6.3 | 1 |
 | 4 | 4K Lanczos upscale, alpha-dilated premultiplied RGBA, full PBR stack (with wet/dry concrete roughness), toroidal curl-noise and 6-way smoke/light maps, 1D HDR thermal LUT from `aLLJIVimP7M`, vector `ПУСК` typography, `verify_assets.py` 4-background pass | Astra 6.3 | Fable | 2 (studies), 3 |
@@ -493,7 +531,7 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
 | Surface | Layer | Output | Anchors / size | Input region | Keyboard | Lifetime |
 |---|---|---|---|---|---|---|
 | **Widget** (persistent) | `bottom` | DP-1 | all four edges, 3840×2160, `exclusive_zone = -1` | **`A05_hover_trigger` rect only** | `none` | always mapped |
-| **Breakout overlay** (transient) | `overlay` | DP-1 | all four edges, 3840×2160, `exclusive_zone = -1` | **empty** (click-through) | `none` | mapped C00 → C16 |
+| **Breakout overlay** (transient) | `overlay` | DP-1 | all four edges, 3840×2160, `exclusive_zone = -1` | **empty** (click-through) | `none` | mapped C00 → C17 |
 | **Side flash L/R** (transient) | `overlay` | each side output | full output | **empty** | `none` | mapped C09 → C12 |
 
 - The application is a standalone Qt6 process that creates its layer surfaces through
@@ -523,12 +561,12 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
 - **Click 2:** a heavy detent thud. The trigger fades out and the launch sequence fires at C00.
 - Guard open + hover exit: the guard closes with a clack after 2.0 s, so no stale armed state
   is left behind.
-- Clicks during a running sequence are ignored. After C16 the widget re-arms to idle.
+- Clicks during a running sequence are ignored. After C17 the widget re-arms to idle.
 
 ### 7.3 Focus (Ban List #7)
 - No surface ever requests keyboard interactivity.
 - The overlay and side surfaces have empty input regions, so they never receive pointer focus.
-- The window that has focus before C00 keeps it through C16.
+- The window that has focus before C00 keeps it through C17.
 - Typing and clicking into windows under the overlay work with zero lost events (gate G.8).
 
 ### 7.4 Side monitors
@@ -628,3 +666,8 @@ The project is done when **all** of the following hold:
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-15 | Bootstrap. Contract, cue schema and QA gates established. Host baseline measured. Two items recorded against the brief: the side-monitor layout (§0.3) and the `wf-recorder` blocker (§6). |
+| 1.1 | 2026-12-15 | Give the widget a visible, derived lid-close animation at C16 after the effects clear. Move idle, overlay unmap and the focus boundary to C17. Phase 1 evidence remains unlocked. |
+| 1.2 | 2026-12-15 | Propose a screen-space preview so artists can review composition, timing and colour before the evidence lock. Preserve the separate measured gate. |
+| 1.3 | 2026-12-16 | Lead approved the v1.1 C16 close and C17 idle boundary. Use S03 frame 614 (00:24.560) for R02 and R03 in place of frame 600 (00:24.000). The developed mid-plume and inner fold are visible at 614. The measured Phase 1 lock remains open. |
+| 1.4 | 2026-12-16 | Phase 1 reference lock completed by Lead (transferring kinematics/camera/lock and `scripts/*phase01*.py` alignment from Astra 6.3). Locked `anchors`, `cues` (`C00`–`C17`, chained across S01 & S06, cross-checked against S03/S05 within ±1 ref frame) and `samples` (`R01`–`R09` including `lid` and `sabot`) at `version: 1`, `locked: true`. Locked S01 camera solve (`px_per_m: 162.9`, `horizon_y: 0.5625`, `vfov_deg: 52.9`, `height_m: 3.37`), measured lid stop angle `142.3°` (peak `143.5°`), ejection velocity `14.06 m/s`, and observed sabot count `5`. Aligned `QA_GATES.md` `C16`→`C17`. Submitted to Fable for independent Phase 1 audit. |
+| 1.5 | 2026-12-16 | Phase 1 signed off (Owner `480dc24`, Auditor Fable `fa84642`, Lead merge to `main`). Lead rulings on Fable audit findings: (F-1) accept `C10` distant-view photometric plateau in `S06` (`+26/+27` vs `+23/+24/+25` in `S01`/`S03`/`S05`) while mechanical onsets `C06`–`C09` agree within ±1 ref frame across all four views; (F-2) lock compositing split between collar/lid (`A01`/`A03`, `x=0.4500/0.4484`) and launch axis (`A06`/`A07`, `x=0.4555`); (F-3) note `C14` smoke-to-zero decay endpoint at `S06 f1562` is authored; (F-4/F-5/F-6) record `A04` right mast as authored, `vfov_deg ±5°` / `horizon_y ±0.01` tolerances, `S06` `C07`/`C08` = `1334`/`1338`, and align `QA_GATES.md` lock wording. Unblocks Phases 2 and 3 in parallel. |
