@@ -53,7 +53,10 @@ vec3 sphereLight(vec3 P, vec3 N, vec3 V, vec4 light, vec3 radiance, vec3 base, f
     vec3 F = F_Schlick(f0, max(dot(V, H), 0.0));
     vec3 spec = F * (D_GGX(max(dot(N, H), 0.0), a) * energy * V_SmithGGXCorrelated(NdotV, NdotLs, a));
     vec3 diffuse = base * (1.0 - metal) / PI * (1.0 - F);
-    return radiance * solid * (diffuse * NdotL + spec * NdotLs);
+    // A reflection is never brighter than the light it reflects: bound the
+    // highlight by the source radiance times the Fresnel reflectance.
+    vec3 highlight = min(radiance * solid * spec * NdotLs, radiance * F);
+    return radiance * solid * diffuse * NdotL + highlight;
 }
 
 // Plate normals are stored as (right, up, towards the viewer) in x, y; z is

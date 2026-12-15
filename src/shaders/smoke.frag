@@ -51,12 +51,15 @@ void main()
 
     float f0 = floor(frame), ft = frame - f0;
     vec4 a0 = texture(rlt, cellUv(f0, uv)), a1 = texture(rlt, cellUv(f0 + 1.0, uv));
-    vec4 b0 = texture(bbf, cellUv(f0, uv)), b1 = texture(bbf, cellUv(f0 + 1.0, uv));
-    vec4 A = mix(a0, a1, ft), B = mix(b0, b1, ft);
+    vec4 A = mix(a0, a1, ft);
 
     // Erosion: thin smoke breaks up where the height map is low.
     float h = texture(curl, uv * 2.1 + vec2(seed * 5.0, time * 0.03)).b;
     float density = clamp((A.a - 0.22 * (1.0 - h)) / 0.78, 0.0, 1.0) * edge;
+    // Most of a slice is empty: stop before the lighting lookups.
+    if (density * alpha < 1.0 / 1024.0) { fragColor = vec4(0.0); return; }
+    vec4 b0 = texture(bbf, cellUv(f0, uv)), b1 = texture(bbf, cellUv(f0 + 1.0, uv));
+    vec4 B = mix(b0, b1, ft);
 
     // Six-way lighting. The slice may be rotated; bring the light with it.
     vec3 L = normalize(vec3(cr * lightDir.x - sr * lightDir.y, sr * lightDir.x + cr * lightDir.y, lightDir.z));

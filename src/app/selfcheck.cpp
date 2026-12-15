@@ -1,6 +1,7 @@
 #include "selfcheck.h"
 #include "offline.h"
 #include <QFile>
+#include <QFloat16>
 #include <QJsonArray>
 #include <algorithm>
 #include <cmath>
@@ -208,6 +209,48 @@ int idleMatch(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq)
                 "mean dE2000 %.3f (limit 2), 99th percentile %.3f (limit 5), worst %.3f %s\n",
                 de.size(), mean, p99, worst, pass ? "PASS" : "FAIL");
     return pass ? 0 : 1;
+}
+
+int relight(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq, int tick)
+{
+    // The widget's draw list alone, scene-linear, before bloom and tone mapping.
+    const QImage hmm = assets.image("pad.hmm");
+    OfflineRenderer r(engine, QUrl("qrc:/qml/OfflineFrame.qml"), hmm.size(), OfflineRenderer::Half,
+                      {{"fx", false}, {"bloomOverride", 0.0}});
+    if (!r.ok()) return 3;
+    r.setProperty("encoding", 2);
+    seq->setTick(0);
+    const FloatFrame idle = r.render();
+    seq->setTick(tick);
+    const FloatFrame lit = r.render();
+    if (!idle.valid() || !lit.valid()) return 3;
+    const auto lum = [](const float *p) { return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]; };
+    int rc = 0;
+    for (int id : {1, 2}) {
+        double peak = 0, sum = 0, idleSum = 0, chroma[3] = {0, 0, 0};
+        int px = 0, py = 0;
+        size_t n = 0;
+        for (int y = 0; y < hmm.height(); ++y) {
+            const auto *m = reinterpret_cast<const qfloat16 *>(hmm.constScanLine(y));
+            for (int x = 0; x < hmm.width(); ++x) {
+                if (int(std::lround(float(m[x * 4 + 2]))) != id) continue;
+                const float *p = lit.rgba.data() + (size_t(y) * hmm.width() + x) * 4;
+                const double v = lum(p);
+                if (v > peak) { peak = v; std::copy_n(p, 3, chroma); px = x; py = y; }
+                sum += v;
+                idleSum += lum(idle.rgba.data() + (size_t(y) * hmm.width() + x) * 4);
+                ++n;
+            }
+        }
+        if (!n) { std::printf("relight FAIL: no pixels with material id %d\n", id); rc = 1; continue; }
+        const bool need = id == 1;      // the wet-puddle streak must exceed 1.0 linear (G.7)
+        const bool pass = !need || peak > 1.0;
+        std::printf("relight tick %d, material %d (%s): %zu pixels, idle mean %.4f, lit mean %.4f, lit peak %.3f rgb=[%.3f %.3f %.3f] at (%d,%d)%s\n",
+                    tick, id, id == 1 ? "water film" : "dry concrete", n, idleSum / double(n), sum / double(n), peak, chroma[0],
+                    chroma[1], chroma[2], px, py, need ? (pass ? " (> 1.0 linear) PASS" : " (> 1.0 linear) FAIL") : "");
+        if (!pass) rc = 1;
+    }
+    return rc;
 }
 
 int lidBlend(QQmlEngine *engine, Sequence *seq, int fromTick, int toTick)

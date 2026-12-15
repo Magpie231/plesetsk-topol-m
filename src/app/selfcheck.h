@@ -9,6 +9,7 @@
 namespace selfcheck {
 int textures(QQmlEngine *engine, const ptm::Assets &assets);                    // G.5 (a) (b) (c)
 int idleMatch(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq);    // needs Options::withDormant
+int relight(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq, int tick);   // G.7 preparation
 int lidBlend(QQmlEngine *engine, Sequence *seq, int fromTick, int toTick);
 double deltaE2000(const double lab1[3], const double lab2[3]);
 }

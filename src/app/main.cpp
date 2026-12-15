@@ -35,7 +35,7 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; ++i) {
         const QByteArray a(argv[i]);
         if (a == "--offline" || a == "--roundtrip" || a == "--dump-cues" || a == "--self-check" || a == "--idle-match"
-            || a == "--lid-blend")
+            || a == "--lid-blend" || a == "--relight-stats")
             offline = true;
         if (a == "--sdr") sdr = true;
     }
@@ -69,7 +69,7 @@ int main(int argc, char **argv)
         {"assets", "Directory holding the Phase 4 MANIFEST.json (default: <repo>/assets/processed).", "dir"},
         {"verify-assets", "Check every loaded file against the manifest's sha256."},
         {"no-micro-life", "Freeze the idle micro-life."},
-        {"idle-hz", "Idle micro-life redraw rate.", "hz", "30"},
+        {"idle-hz", "Idle micro-life redraw rate.", "hz", "10"},
         {"no-vignette", "Offline: draw the base scene without the vignette."},
         {"no-relight", "Offline: evaluate no lights."},
         {"debug-view", "Offline: 1 material ids, 2 fireball visibility, 3 apron bounce.", "n", "0"},
@@ -78,6 +78,7 @@ int main(int argc, char **argv)
         {"thrown", "Offline, with --trigger: the switch is thrown."},
         {"self-check", "Gate G.5: GPU readback of a premultiplied edge texel, LUT entries and 16-bit precision."},
         {"idle-match", "Compare the idle composite with P01_pad_dormant (mean and 99th percentile dE2000)."},
+        {"relight-stats", "Relit luminance on the water film and the dry concrete at this tick (G.7 preparation).", "tick"},
         {"lid-blend", "Check the lid cross-blend: largest tick-to-tick luminance change, ticks A:B.", "a:b"},
         {"hero", "Hero output name (default: anchors canvas.output).", "name"},
         {"sdr", "Do not request an HDR swap chain."},
@@ -155,7 +156,8 @@ int main(int argc, char **argv)
         qCWarning(lcMain).noquote() << "audio unavailable, running silent:" << e.what();
     }
     // Phase 4 assets. Without them the program runs as the empty scaffold.
-    const bool offlineStill = p.isSet("offline") || p.isSet("idle-match") || p.isSet("lid-blend") || p.isSet("self-check");
+    const bool offlineStill = p.isSet("offline") || p.isSet("idle-match") || p.isSet("lid-blend") || p.isSet("self-check")
+                              || p.isSet("relight-stats");
     ptm::Assets assets;
     if (QFileInfo::exists(assetDir + "/MANIFEST.json") && !p.isSet("roundtrip")) {
         ptm::Assets::Options ao;
@@ -192,7 +194,7 @@ int main(int argc, char **argv)
 
     if (p.isSet("roundtrip"))
         return roundTrip(&engine, p.value("keep"));
-    if (p.isSet("self-check") || p.isSet("idle-match") || p.isSet("lid-blend")) {
+    if (p.isSet("self-check") || p.isSet("idle-match") || p.isSet("lid-blend") || p.isSet("relight-stats")) {
         if (!assets.ok()) {
             std::printf("FAIL no usable assets in %s\n", qPrintable(assetDir));
             return 2;
@@ -200,6 +202,7 @@ int main(int argc, char **argv)
         int rc = 0;
         if (p.isSet("self-check")) rc |= selfcheck::textures(&engine, assets);
         if (p.isSet("idle-match")) rc |= selfcheck::idleMatch(&engine, assets, &seq);
+        if (p.isSet("relight-stats")) rc |= selfcheck::relight(&engine, assets, &seq, p.value("relight-stats").toInt());
         if (p.isSet("lid-blend")) {
             const QStringList ab = p.value("lid-blend").split(':');
             rc |= selfcheck::lidBlend(&engine, &seq, ab.value(0).toInt(), ab.value(1).toInt());
@@ -304,6 +307,7 @@ int main(int argc, char **argv)
                 for (const Surfaces::FrameCount &c : surfacesPtr->frameCounts())
                     qCInfo(lcMain, "FRAMES before launch: %s total=%lld dormant=%lld", qPrintable(c.role), c.total, c.dormant);
             if (surfacesPtr) surfacesPtr->resetFrameCounts();
+            scene.resetCost();
             return;
         }
         const double want = double(timeline.endTick()) / timeline.tickHz();
@@ -313,6 +317,8 @@ int main(int argc, char **argv)
         for (const Sequence::Stall &s : seq.stalls()) stalls << QString("%1 ms after tick %2").arg(s.ms, 0, 'f', 1).arg(s.tick);
         qCInfo(lcMain).noquote() << "STALLS over 8.33 ms on the GUI thread:" << seq.stalls().size()
                                  << (stalls.isEmpty() ? QString() : "(" + stalls.join(", ") + ")");
+        qCInfo(lcMain, "SCENE state and bindings per tick on the GUI thread: mean %.2f ms, longest %.2f ms at tick %d",
+               scene.cost().meanMs, scene.cost().maxMs, scene.cost().maxTick);
         if (surfacesPtr)
             for (const Surfaces::FrameCount &c : surfacesPtr->frameCounts())
                 qCInfo(lcMain, "FRAMES %s total=%lld dormant=%lld longest live frame gap %.1f ms at tick %d", qPrintable(c.role),

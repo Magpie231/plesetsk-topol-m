@@ -27,7 +27,7 @@ public:
         bool vignette = true;
         bool relight = true;
         int debugView = 0;
-        double idleHz = 30;          // micro-life redraw rate (CONTRACT 5.1 allows less than 120 Hz)
+        double idleHz = 10;          // micro-life redraw rate; the motion is far below one pixel per step
         double fixedIdleTime = -1;   // >= 0: freeze the micro-life clock (offline stills)
     };
     SceneBridge(Sequence *seq, const ptm::Assets *assets, const Options &opt, QObject *parent = nullptr);
@@ -45,6 +45,10 @@ public:
     void startIdleClock();           // live surfaces only
     static QMatrix4x4 mat(const ptm::M3 &m, bool homography = true);
     const ptm::Lid &lid() const { return m_lid; }
+    // GUI-thread cost of one tick: computing the state and re-evaluating the QML bindings.
+    struct Cost { double meanMs = 0, maxMs = 0; int maxTick = 0; int ticks = 0; };
+    Cost cost() const { return m_cost; }
+    void resetCost() { m_cost = {}; m_costSumNs = 0; }
 
 public slots:
     void hover(bool inside);         // pointer over A05
@@ -80,4 +84,6 @@ private:
     bool m_forcedThrown = false;
     QTimer m_idleTimer, m_animTimer;
     std::function<void()> m_clack;
+    Cost m_cost;
+    qint64 m_costSumNs = 0;
 };

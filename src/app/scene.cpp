@@ -513,12 +513,12 @@ QList<Puff> Plume::puffs(double tick) const
             // Collar smoke rolling out along the apron.
             const double reach = 5.5 * px * (1 - std::exp(-sec / 2.2));
             p.posPx = m_originPx + QPointF(s.side * reach, 0.10 * px + 0.25 * px * std::fabs(s.drift) - 0.4 * px * grow);
-            p.sizePx = s.size * px * (3.2 + 2.6 * grow);
+            p.sizePx = s.size * px * (2.4 + 1.3 * grow);
         } else {
             // The column: fast at first, slowing as it entrains air.
             const double rise = s.rise * px * 13.0 * (1 - std::exp(-sec / 1.6)) + s.rise * px * 1.6 * sec;
             p.posPx = m_originPx + QPointF(s.drift * px * (0.5 + 0.9 * grow), -rise);
-            p.sizePx = s.size * px * (2.6 + 3.4 * grow);
+            p.sizePx = s.size * px * (2.2 + 1.6 * grow);     // overdraw budget: see qa/phase05/PREP_SHADERS.md
         }
         p.rotation = s.rot + s.spin * sec;
         p.frame = std::min(double(m_cells - 1), sec * (m_cells - 1) / 6.0);   // the study spans about 6 s

@@ -85,8 +85,14 @@ SceneBridge::SceneBridge(Sequence *seq, const Assets *assets, const Options &opt
 
     buildStage();
     connect(seq, &Sequence::tickChanged, this, [this] {
+        const qint64 t0 = Sequence::nowNs();
         updateFrame();
         if (m_machine.state() == TriggerMachine::Launching) updateTrigger();
+        const qint64 ns = Sequence::nowNs() - t0;
+        m_costSumNs += ns;
+        ++m_cost.ticks;
+        m_cost.meanMs = double(m_costSumNs) * 1e-6 / m_cost.ticks;
+        if (double(ns) * 1e-6 > m_cost.maxMs) { m_cost.maxMs = double(ns) * 1e-6; m_cost.maxTick = m_seq->tick(); }
     });
     connect(seq, &Sequence::runningChanged, this, [this] {
         if (!m_seq->running()) {
@@ -267,7 +273,13 @@ void SceneBridge::updateFrame()
         return v4(m_assets->lut(m_assets->kelvinToU(kelvin)) * float(intensity * kLightGain), 1);
     };
     f["relight"] = light;
-    f["emitter"] = QVector4D(float(em.posCam.x), float(em.posCam.y), float(em.posCam.z), float(em.radiusM));
+    // The cue's emitter is a sphere centred on the apron at A07, so only its
+    // upper half is above ground. As a light it acts from that half's
+    // centroid, 3/8 of the radius up; lit from the centre itself, the flat
+    // apron would see it edge-on and receive nothing.
+    const V3 up = m_cam.worldToCam() * V3{0, 1, 0};
+    const V3 lightPos = em.posCam + up * (0.375 * em.radiusM);
+    f["emitter"] = QVector4D(float(lightPos.x), float(lightPos.y), float(lightPos.z), float(em.radiusM));
     f["emitterCol"] = colour(em.kelvin, light);
     f["emitterPx"] = m_plume.emitterPx();
     f["emitterRadiusPx"] = m_plume.emitterRadiusPx(tick);
