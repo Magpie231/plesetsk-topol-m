@@ -22,10 +22,11 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-002](#wo-002) | Fable | 1 (Audit) | **DONE** | `phase01/reference-lock` | WO-001 | Independent Phase 1 audit (`qa/phase01/AUDIT.md`, `fa84642`) |
 | [WO-003](#wo-003) | Lead (`Magpie231`) | 2A | **DONE** | `phase02/audio-stems` | Phase 1 | Mastered 48 kHz PipeWire foley stems (`a01`–`a06`, `1494024`, −2.10 dBTP, Phase 2 signed off) |
 | [WO-004](#wo-004) | Gemini (Neon) | 2B | **DONE** | `phase02/motion-studies` | Phase 1 | Isolated smoke (`M01`) & sabot (`M02`) 1080p60 studies (`b07bdf7`, Phase 2 signed off) |
-| [WO-005](#wo-005) | **Astra 6.3** (v1.8) | 3 (**P1**) | **OPEN** | `phase03/raw-plates` | Phase 1 | Native 4K (`3840×2160`) `#000000` matte plates `P00`–`P11` (+ `_white` pairs) + `K00` via **Blender 5.2.3 LTS headless Cycles** (Auditor: Fable) |
+| [WO-005](#wo-005) | **Astra 6.3** (v1.8) | 3 | **IN_REVIEW** | `phase03/raw-plates` | Phase 1 | Native 4K (`3840×2160` 16-bit) Cycles plates `P00`–`P11` (+ 7 `_white` pairs) + `K00` (`5ebb4bd`, 0 verifier failures, ΔE00 0.69–2.46) — awaiting Fable audit |
 | [WO-006](#wo-006) | **Astra 6.3** | 4 (Prep) | **DONE** | `phase04/prep-bakers` | Phase 1 | Bakers (`bake_bluenoise`, `bake_curl`, `bake_lut`) & `verify_assets.py` merged to `main` (`a5e8646`, 13/13 tests pass) |
 | [WO-007](#wo-007) | Fable | 5 (Prep) | **DONE** | `phase05/wayland-scaffold` | Phase 1 | Qt6/LayerShellQt/HDR scaffold, `CUES(t)` parser, `tools/snap-stage.sh`, KWin capture spike merged to `main` (`575bff7`; D-1–D-4 codified in v1.7) |
 | [WO-008](#wo-008) | **Astra 6.3** | 2 (Audit) | **DONE** | `phase02/audit` | WO-003, WO-004 | Independent Phase 2 audit (`qa/phase02/AUDIT.md`, `7695a56`) — PASS, merged & signed off |
+| [WO-009](#wo-009) | **Fable** | 3 (Audit, **P1**) | **OPEN** | `phase03/audit` | WO-005 | Independent Phase 3 audit (`qa/phase03/AUDIT.md`) covering `phase03/raw-plates` (`5ebb4bd`) |
 
 ---
 
@@ -99,7 +100,7 @@ Push `phase02/motion-studies` with `MANIFEST.json` and local sha256 verification
 - **Assignee:** **Astra 6.3** *(delegated under CONTRACT v1.6; **unblocked under CONTRACT v1.8 via Blender 5.2.3 LTS headless Cycles**)*
 - **Auditor:** **Fable** *(per CONTRACT v1.6 Owner ≠ Auditor rule)*
 - **Phase:** Phase 3 — Native 4K Shadowless `#000000` Matte Plates & Master Key Art
-- **Status:** `OPEN` (**Priority 1** — sole gate ahead of Phases 4–10)
+- **Status:** `IN_REVIEW` (`5ebb4bd` on `phase03/raw-plates`, Lead visual QA & `verify_assets.py --audit-phase3` passed; awaiting Fable's independent Phase 3 audit under `WO-009`)
 - **Base / Branch:** `main` (`33341fa`+) → `phase03/raw-plates` *(rebase onto latest `main` before committing)*
 - **Allowed Paths:** `assets/raw_plates/`, `scripts/` *(reproducible Blender `bpy` generator script, e.g. `scripts/render_raw_plates_blender.py`)*, `qa/phase03/REPORT.md`
 - **Governing Specs:** `CONTRACT.md` §4.3, §4.4, §4.5, §5.3 (v1.5), §5.4 (Ban #1, #2, #5, #6), §9.1–§9.2, §11 (v1.8); `QA_GATES.md` Phase 3
@@ -239,3 +240,27 @@ While Phases 2–4 assets are in production, build and verify the zero-asset run
    - Confirm zero video binaries are committed in `origin/phase02/motion-studies` (`git ls-files assets/motion_studies`).
 3. Verify G.1 ownership compliance across both branches.
 4. Write `qa/phase02/AUDIT.md` with independent command outputs, explicit Pass/Fail verdicts for every Phase 2 gate item, and your Auditor sign-off citing `cb1831e` and `dfb6902`. Commit and push `phase02/audit` to `origin`.
+
+---
+
+## WO-009
+- **Assignee:** **Fable** (Independent Auditor, **Priority 1**)
+- **Phase:** Phase 3 — Independent Audit (`qa/phase03/AUDIT.md`)
+- **Status:** `OPEN`
+- **Base / Branch:** `main` → `phase03/audit`
+- **Allowed Paths:** `qa/phase03/AUDIT.md` (append-only; do **NOT** modify `assets/raw_plates/`, `scripts/`, `docs/`, or `qa/phase03/REPORT.md`)
+- **Audited Commit:** `origin/phase03/raw-plates` @ `5ebb4bd` (base `a0045cb`, CONTRACT v1.8)
+- **Governing Specs:** `CONTRACT.md` §4.3, §4.4, §4.5, §5.2, §5.3 (v1.5), §5.4 (Ban #1, #2, #5, #6), §9.1–§9.2, §11 (v1.8); `QA_GATES.md` Phase 3, G.1, G.9
+
+### Independent Audit Tasks
+1. Inspect `origin/phase03/raw-plates` (`5ebb4bd`):
+   - Verify all 24 plates (`P00`–`P11`, 5 sabot strips `P07_1..5` + `_white`, `P09`/`P10` + `_white`, and `K00`) are present, native `3840×2160` 16-bit RGB PNG (`upscale_factor = 1.0`), and match `assets/raw_plates/MANIFEST.json` SHA-256 digests and provenance fields.
+   - Independently run `scripts/verify_assets.py --audit-phase3 --manifest assets/raw_plates/MANIFEST.json --out-dir /tmp/fable_phase03_audit` (must exit 0, 0 failures).
+   - Independently run `scripts/phase03_proof.py` and `scripts/phase01_look.py --frame 0 --capture <idle.png> --transfer srgb` + `--frame 240 --capture assets/raw_plates/K00_master_key_art.png --transfer srgb` and verify ΔE00 ≤ 6.
+2. Independent spot-checks & visual review:
+   - Confirm pure `#000000` matte outside 4 px margin on all isolated plates & `P01`/`P02` sky cutouts, and `≤ 1 px` (reported `0 px`) silhouette alignment on all 7 `_white` companion pairs.
+   - Confirm `P01` vs `P02` pixel identity outside the `P03` lid cutout and verify `S01` camera/horizon (`horizon_y = 0.5625` ±0.5%) and anchor alignment (`A01`–`A09`).
+   - Confirm **zero baked shadows, specular, lens flares, fire or smoke** in all P-plates (Ban #2), **zero text or glyph-like marks** anywhere (Ban #5), and **no reference video frames** sampled/mapped onto plates (Ban #6; inspect `scripts/render_raw_plates_blender.py`).
+   - Verify `K00` matches peak-ignition look targets (`R01`, `R03`/`L07`, `R05`/`L08`, `L06` wet-puddle streaks, 5 sabots) and is tagged `look_target_only`.
+   - Confirm G.1 strict ownership compliance across `a0045cb..5ebb4bd` (only `assets/raw_plates/`, `scripts/`, `qa/phase03/REPORT.md` touched) and G.9 cleanliness.
+3. Write `qa/phase03/AUDIT.md` with independent command outputs, spot-check findings (including honest visual fidelity notes for Phase 4–5), explicit Pass/Fail verdicts for every Phase 3 gate item, and your Auditor sign-off citing commit `5ebb4bd`. Commit and push `phase03/audit` to `origin`.
