@@ -1,6 +1,6 @@
 # CONTRACT — Plesetsk Topol-M Production Bible
 
-> **Status:** Contract v1.0, bootstrap (Phase 0) · 2026-12-15
+> **Status:** Contract v1.1, proposed widget reset (Phase 1 open) · 2026-12-15
 > **Authority:** This file is the single source of truth for the project. Where any other file
 > (README, code comment, agent prompt, chat message) disagrees with it, this file wins.
 > **Keywords:** MUST / MUST NOT / SHOULD are used as in RFC 2119. Every MUST is enforced by a
@@ -374,7 +374,7 @@ conversion. A GPU readback check of a known edge texel is part of gate G.5.
 - **No first-launch hitch:** all shaders are precompiled `.qsb`. Pipelines and the overlay
   surface's render resources are warmed at startup, and the first launch after login MUST
   meet the same frame-time gate as the tenth.
-- After the sequence ends (C16) the overlay and side-flash surfaces are unmapped, and the
+- After the sequence ends (C17) the overlay and side-flash surfaces are unmapped, and the
   widget returns to the idle budget.
 
 ### 5.2 Strict directory ownership
@@ -428,11 +428,36 @@ anchors:
   A02_lid_hinge_axis:   {type: segment,  a: null, b: null}                           # hinge pivot line of the blast lid
   A03_collar_rim:       {type: ellipse,  center: null, rx_px: null, ry_px: null, rot_deg: null}
   A04_mast_bases:       {type: points,   xy: []}                                     # one per lattice mast, left to right
-  A05_hover_trigger:    {type: rect,     xywh: null}                                 # bottom-right hotspot = toggle housing extent
+  A05_hover_trigger:    {type: rect,     xywh: [0.875, 0.85, 0.1, 0.1]}                                 # bottom-right hotspot = toggle housing extent
   A06_sabot_spawn_ring: {type: ellipse,  center: null, rx_px: null, ry_px: null, rot_deg: null}
   A07_ignition_origin:  {type: point,    xy: null}                                   # collar-level fireball centre
   A08_vent_domes:       {type: points,   xy: []}                                     # twin mushroom vent domes, left to right
-  A09_treeline:         {type: polyline, xy: []}                                     # relighting / fog boundary
+  A09_treeline:         # S01 frame 0, approximate upper canopy envelope
+    type: polyline
+    xy:
+      - [0, 0.524]
+      - [0.086, 0.519]
+      - [0.111, 0.431]
+      - [0.132, 0.508]
+      - [0.162, 0.420]
+      - [0.184, 0.428]
+      - [0.188, 0.51]
+      - [0.262, 0.496]
+      - [0.30, 0.522]
+      - [0.354, 0.528]
+      - [0.372, 0.478]
+      - [0.39, 0.524]
+      - [0.67, 0.526]
+      - [0.72, 0.536]
+      - [0.74, 0.518]
+      - [0.81, 0.544]
+      - [0.867, 0.544]
+      - [0.883, 0.462]
+      - [0.895, 0.531]
+      - [0.934, 0.471]
+      - [0.97, 0.49]
+      - [0.991, 0.444]
+      - [1, 0.476]
 ```
 
 `A01`–`A06` are the anchors required by the brief. `A07`–`A09` are needed by §2.3, §3.4 and the
@@ -493,7 +518,7 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
 | Surface | Layer | Output | Anchors / size | Input region | Keyboard | Lifetime |
 |---|---|---|---|---|---|---|
 | **Widget** (persistent) | `bottom` | DP-1 | all four edges, 3840×2160, `exclusive_zone = -1` | **`A05_hover_trigger` rect only** | `none` | always mapped |
-| **Breakout overlay** (transient) | `overlay` | DP-1 | all four edges, 3840×2160, `exclusive_zone = -1` | **empty** (click-through) | `none` | mapped C00 → C16 |
+| **Breakout overlay** (transient) | `overlay` | DP-1 | all four edges, 3840×2160, `exclusive_zone = -1` | **empty** (click-through) | `none` | mapped C00 → C17 |
 | **Side flash L/R** (transient) | `overlay` | each side output | full output | **empty** | `none` | mapped C09 → C12 |
 
 - The application is a standalone Qt6 process that creates its layer surfaces through
@@ -523,12 +548,12 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
 - **Click 2:** a heavy detent thud. The trigger fades out and the launch sequence fires at C00.
 - Guard open + hover exit: the guard closes with a clack after 2.0 s, so no stale armed state
   is left behind.
-- Clicks during a running sequence are ignored. After C16 the widget re-arms to idle.
+- Clicks during a running sequence are ignored. After C17 the widget re-arms to idle.
 
 ### 7.3 Focus (Ban List #7)
 - No surface ever requests keyboard interactivity.
 - The overlay and side surfaces have empty input regions, so they never receive pointer focus.
-- The window that has focus before C00 keeps it through C16.
+- The window that has focus before C00 keeps it through C17.
 - Typing and clicking into windows under the overlay work with zero lost events (gate G.8).
 
 ### 7.4 Side monitors
@@ -628,3 +653,4 @@ The project is done when **all** of the following hold:
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 2026-12-15 | Bootstrap. Contract, cue schema and QA gates established. Host baseline measured. Two items recorded against the brief: the side-monitor layout (§0.3) and the `wf-recorder` blocker (§6). |
+| 1.1 | 2026-12-15 | Give the widget a visible, derived lid-close animation at C16 after the effects clear. Move idle, overlay unmap and the focus boundary to C17. Phase 1 evidence remains unlocked. |
