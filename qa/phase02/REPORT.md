@@ -14,7 +14,7 @@ Branch `phase02/audio-stems`, based on `92bc551` (CONTRACT v1.6).
 |---|---|---|
 | Stems `a01`–`a06` present at 48 kHz, 24-bit WAV | **Pass** | All 6 stereo `pcm_s24le` 48,000 Hz WAVs verified via `ffprobe` (`6.0 MB` total). |
 | `MANIFEST.json` with `ffmpeg ebur128` loudness & true peak | **Pass** | Recorded in `assets/audio/MANIFEST.json` (all CONTRACT §9.2 fields + `ebur128` metrics). |
-| Trial sum at locked Phase 1 cue offsets ≤ −1.0 dBTP | **Pass** | Integrated **−16.30 LUFS**, True Peak **−2.10 dBTP** (sample peak −2.16 dBFS), 1.10 dB below ceiling. |
+| Trial sum at locked Phase 1 cue offsets ≤ −1.0 dBTP | **Pass** | Integrated **−16.20 LUFS**, True Peak **−2.10 dBTP** (sample peak −2.16 dBFS), 1.10 dB below ceiling (480-sample / 10.0 ms pre-roll so `C00` onset lands at exact `t = 0`). |
 | Transients marked (sample index) for `a01`, `a02`, `a04` (+ `a05`) | **Pass** | `a01`: sample `480` (10.0 ms), `a02`: `480` (10.0 ms), `a04`: `504` (10.5 ms), `a05`: `502` (10.458 ms). |
 | Zero clicks, zero DC offset, tails < −60 dBFS before EOF | **Pass** | 3 ms cosine fade-in, max DC `3.44e-18`, last-50-ms peak −74.2 to −119.3 dBFS across all 6 stems. |
 | G.1 ownership & manifests | **Pass** | Only Lead-owned `assets/audio/` and `qa/phase02/REPORT.md` touched. Zero unmanifested files. |
@@ -39,13 +39,13 @@ bf977ba9596bbf5c2f14d12dc4ef85ffd4d3ec81debd2f0019a8ccd760935424  assets/audio/a
 7686e4cbf2036b46574ab6a294564aa50629669a42f916b2d47f649e0a2d621f  assets/audio/a04_mortar_thump.wav
 60ab54c6c5ba6a3d3ba128455c92802a530999ba04bbdbd50c677c620fbecf2b  assets/audio/a05_motor_roar.wav
 ef55561e797cd4fe2896a583a069021fbb48e578ca0c99c5e73dd2bd01030c3e  assets/audio/a06_sub_bass.wav
-755acc88a5e2d026ff147bbb7e7f582ae35e1584d464737f03c607d33b4830bc  qa/phase02/trial_sum.wav  (gitignored local capture)
+693382ece7f42bc401e5efb19e8fb1ff5c9ff570d5c647d031058f0bd86641dc  qa/phase02/trial_sum.wav  (gitignored local capture)
 ```
 
 ### Trial sum verification (`qa/phase02/trial_sum.wav`)
 
-Placed at exact locked Phase 1 cue ticks (`120 Hz`, transient-aligned for `a02`/`a04`/`a05`):
-- `C00` (`tick 0`, `0.000 s`): `a02_detent_thud.wav`
+Placed at exact locked Phase 1 cue ticks (`120 Hz`, 480-sample / 10.0 ms pre-roll so `C00` onset sits at exact `t = 0`, transient-aligned for `a02`/`a04`/`a05`, resolving WO-008 finding #1):
+- `C00` (`tick 0`, `0.000 s`): `a02_detent_thud.wav` (sample 0 → onset at sample 480)
 - `C02` (`tick 24`, `0.200 s`, `dur 940` = `7.833 s`): `a03_hatch_hydraulics.wav`
 - `C06` (`tick 1022`, `8.517 s`): `a04_mortar_thump.wav`
 - `C09` (`tick 1186`, `9.883 s`): `a05_motor_roar.wav`
@@ -53,7 +53,7 @@ Placed at exact locked Phase 1 cue ticks (`120 Hz`, transient-aligned for `a02`/
 - `C16` (`tick 2362`, `19.683 s`, `dur 180` = `1.500 s`, `-2 dB` smooth gated): `a03_hatch_hydraulics.wav`
 
 Result (`ffmpeg -nostats -i qa/phase02/trial_sum.wav -filter_complex ebur128=peak=true -f null -`):
-- **Integrated loudness:** `−16.30 LUFS`
+- **Integrated loudness:** `−16.20 LUFS`
 - **True Peak:** **`−2.10 dBTP`** (passes `≤ −1.0 dBTP`)
 - **Sample Peak:** `−2.16 dBFS`
 

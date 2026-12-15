@@ -34,13 +34,15 @@
         "dur_ticks": 180
       }
     },
-    "integrated_lufs": -16.3,
+    "integrated_lufs": -16.2,
     "true_peak_dbtp": -2.1,
     "sample_peak_dbfs": -2.16,
     "limit_dbtp": -1.0,
     "pass": true,
     "local_file": "qa/phase02/trial_sum.wav",
-    "local_sha256": "755acc88a5e2d026ff147bbb7e7f582ae35e1584d464737f03c607d33b4830bc"
+    "local_sha256": "693382ece7f42bc401e5efb19e8fb1ff5c9ff570d5c647d031058f0bd86641dc",
+    "pre_roll_samples": 480,
+    "pre_roll_ms": 10.0
   },
   "assets": [
     {
