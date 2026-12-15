@@ -69,6 +69,7 @@ int main(int argc, char **argv)
         {"fire-after", "Start the sequence after this many milliseconds.", "ms"},
         {"quit-after-sequence", "Exit when the sequence has returned to idle."},
         {"probe", "Map the widget, print its surface report, and exit."},
+        {"map-on-demand", "Map the overlay and side surfaces only when needed (the pre-v1.9 behaviour, for comparison)."},
         {"no-audio", "Do not open a PipeWire stream."},
         {"audio-target", "Play to this sink node instead of the default sink.", "name"},
         {"audio-no-reconnect", "Do not move to another sink if the target disappears (tests)."},
@@ -227,11 +228,27 @@ int main(int argc, char **argv)
                l, videoLatencyMs, leadMs, cycleMs, waitMs);
         return t0;
     });
+    Surfaces *surfacesPtr = nullptr;
     QObject::connect(&seq, &Sequence::runningChanged, &app, [&] {
-        if (seq.running()) return;
+        if (seq.running()) {
+            // Frames presented while idle, before this launch.
+            if (surfacesPtr)
+                for (const Surfaces::FrameCount &c : surfacesPtr->frameCounts())
+                    qCInfo(lcMain, "FRAMES before launch: %s total=%lld dormant=%lld", qPrintable(c.role), c.total, c.dormant);
+            if (surfacesPtr) surfacesPtr->resetFrameCounts();
+            return;
+        }
         const double want = double(timeline.endTick()) / timeline.tickHz();
         qCInfo(lcMain, "SEQUENCE finished: ran %.3f s (nominal %.3f s), longest clock gap %.1f ms after tick %d",
                seq.lastRunSeconds(), want, seq.maxPollGapMs(), seq.maxPollGapTick());
+        QStringList stalls;
+        for (const Sequence::Stall &s : seq.stalls()) stalls << QString("%1 ms after tick %2").arg(s.ms, 0, 'f', 1).arg(s.tick);
+        qCInfo(lcMain).noquote() << "STALLS over 8.33 ms on the GUI thread:" << seq.stalls().size()
+                                 << (stalls.isEmpty() ? QString() : "(" + stalls.join(", ") + ")");
+        if (surfacesPtr)
+            for (const Surfaces::FrameCount &c : surfacesPtr->frameCounts())
+                qCInfo(lcMain, "FRAMES %s total=%lld dormant=%lld longest live frame gap %.1f ms at tick %d", qPrintable(c.role),
+                       c.total, c.dormant, c.maxLiveGapMs, c.maxLiveGapTick);
         if (audio) {
             const AudioEngine::Stats st = audio->stats();
             qCInfo(lcMain, "AUDIO summary: state=%s played=%.3f s of %.3f s, resyncs=%lld, first buffer placed %.2f ms from target",
@@ -247,10 +264,12 @@ int main(int argc, char **argv)
     opt.testPattern = p.isSet("test-pattern");
     opt.devTrigger = p.isSet("dev-trigger");
     opt.probe = p.isSet("probe");
+    opt.mapOnDemand = p.isSet("map-on-demand");
     opt.hdrRequested = !sdr;
     opt.sdrTransform = p.isSet("sdr-transform");
     Surfaces surfaces(&engine, &seq, opt);
     if (!surfaces.create()) return 4;
+    surfacesPtr = &surfaces;
     if (p.isSet("fire-after")) {
         // Stands in for the two clicks until the Phase 6 guard exists:
         // Click 1 (guard clack) 600 ms before click 2.

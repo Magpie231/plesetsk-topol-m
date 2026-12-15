@@ -73,11 +73,14 @@ def reference_mix():
             pcm = pcm[: c["dur_ticks"] * PER_TICK]
             local = (start + np.arange(len(pcm))) / PER_TICK - c["tick"]
             gain = smooth(c["params"]["gain"], local, c["params"]["curve"])
-        elif c["id"] == "C16":
+        elif "audio_gain_db" in c["params"] or "audio_fade_ms" in c["params"]:
+            # Gated replay (C16): level and fade are read from the cue's params.
             pcm = pcm[: c["dur_ticks"] * PER_TICK]
             n = np.arange(len(pcm))
             edge = np.minimum(n, len(pcm) - 1 - n)
-            gain = 10 ** (-2 / 20) * np.where(edge < 2400, np.sin(0.5 * np.pi * edge / 2400) ** 2, 1.0)
+            fade = round(c["params"].get("audio_fade_ms", 0) * 48)
+            shape = np.where(edge < fade, np.sin(0.5 * np.pi * edge / max(fade, 1)) ** 2, 1.0)
+            gain = 10 ** (c["params"].get("audio_gain_db", 0) / 20) * shape
         parts.append((start, pcm * gain[: len(pcm), None]))
         onsets[c["id"]] = c["tick"] * PER_TICK
     first = min(0, min(s for s, _ in parts))

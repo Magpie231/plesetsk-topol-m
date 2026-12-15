@@ -73,6 +73,23 @@ QQuickView *Surfaces::makeView(QScreen *screen, const QString &scope, bool overl
         delete view;
         return nullptr;
     }
+    { QMutexLocker lock(&m_countLock); m_counts.insert(view, Count{scope}); }
+    // Counted where the frame is presented (the render thread), so the
+    // intervals are not blurred by the GUI thread's event queue.
+    connect(view, &QQuickWindow::frameSwapped, view, [this, view] {
+        const qint64 now = Sequence::nowNs();
+        QMutexLocker lock(&m_countLock);
+        Count &c = m_counts[view];
+        ++c.total;
+        if (c.live) {
+            if (c.lastNs && now - c.lastNs > c.maxGapNs) { c.maxGapNs = now - c.lastNs; c.maxGapTick = m_seq->tick(); }
+            c.lastNs = now;
+        } else if (c.settle > 0) {
+            --c.settle;                 // the frames that draw the dormant state itself
+        } else {
+            ++c.dormant;
+        }
+    }, Qt::DirectConnection);
     connect(view, &QQuickWindow::frameSwapped, this, [this, view, scope] { report(view, scope); },
             Qt::QueuedConnection);
     return view;
@@ -98,8 +115,10 @@ bool Surfaces::create()
     if (m_opt.devTrigger)
         connect(m_widget->rootObject(), SIGNAL(triggerClicked()), m_seq, SLOT(start()));
 
-    // The transient surfaces are created now, so their QML and pipelines are
-    // ready, and only mapped while the cues call for them.
+    // The transient surfaces are created, mapped and drawn once now, and then
+    // stay dormant: fully transparent, click-through, and not redrawn. Going
+    // live at C00 and C09 is then a property change, not a surface map, which
+    // used to block this thread for 30 to 167 ms (CONTRACT 5.1, v1.9 D-5).
     m_overlay = makeView(m_hero, "ptm-overlay", true, true, QUrl("qrc:/qml/OverlaySurface.qml"), common);
     if (!m_overlay) return false;
     for (QScreen *s : QGuiApplication::screens()) {
@@ -113,22 +132,61 @@ bool Surfaces::create()
     connect(m_seq, &Sequence::mappingChanged, this, &Surfaces::applyMapping);
     connect(m_seq, &Sequence::runningChanged, this, &Surfaces::applyMapping);
     m_widget->show();
+    setLive(m_overlay, false);
+    for (QQuickView *v : m_sides) setLive(v, false);
+    if (!m_opt.mapOnDemand) {
+        m_overlay->show();
+        for (QQuickView *v : m_sides) v->show();
+        qCInfo(lcSurf) << "transient surfaces pre-created and dormant:" << 1 + m_sides.size();
+    }
     return true;
+}
+
+void Surfaces::setLive(QQuickView *view, bool live)
+{
+    {
+        QMutexLocker lock(&m_countLock);
+        Count &c = m_counts[view];
+        c.live = live;
+        c.lastNs = 0;
+        c.settle = live ? 0 : 3;
+    }
+    view->rootObject()->setProperty("live", live);
 }
 
 void Surfaces::applyMapping()
 {
     const bool overlay = m_seq->overlayWanted(), side = m_seq->sideWanted();
-    if (m_overlay->isVisible() != overlay) {
-        m_overlay->setVisible(overlay);
-        qCInfo(lcSurf) << "overlay" << (overlay ? "mapped" : "unmapped") << "at tick" << m_seq->tick();
+    const auto isLive = [this](QQuickView *v) { QMutexLocker lock(&m_countLock); return m_counts[v].live; };
+    if (isLive(m_overlay) != overlay) {
+        setLive(m_overlay, overlay);
+        if (m_opt.mapOnDemand) m_overlay->setVisible(overlay);
+        qCInfo(lcSurf) << "overlay" << (overlay ? "live" : "dormant") << "at tick" << m_seq->tick();
     }
     for (QQuickView *v : m_sides)
-        if (v->isVisible() != side) {
-            v->setVisible(side);
-            qCInfo(lcSurf).noquote() << v->screen()->name() << "side flash" << (side ? "mapped" : "unmapped")
+        if (isLive(v) != side) {
+            setLive(v, side);
+            if (m_opt.mapOnDemand) v->setVisible(side);
+            qCInfo(lcSurf).noquote() << v->screen()->name() << "side flash" << (side ? "live" : "dormant")
                                      << "at tick" << m_seq->tick();
         }
+}
+
+QList<Surfaces::FrameCount> Surfaces::frameCounts() const
+{
+    QList<FrameCount> out;
+    for (QQuickView *v : QList<QQuickView *>{m_widget, m_overlay} + m_sides) {
+        QMutexLocker lock(&m_countLock);
+        const Count c = m_counts.value(v);
+        out << FrameCount{c.role, c.total, c.dormant, double(c.maxGapNs) * 1e-6, c.maxGapTick};
+    }
+    return out;
+}
+
+void Surfaces::resetFrameCounts()
+{
+    QMutexLocker lock(&m_countLock);
+    for (Count &c : m_counts) { c.total = c.dormant = c.maxGapNs = c.lastNs = 0; }
 }
 
 void Surfaces::report(QQuickView *view, const QString &role)

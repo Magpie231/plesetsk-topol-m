@@ -43,6 +43,7 @@ void Sequence::start()
     m_tick = 0;
     m_lastPoll = click;
     m_maxGapNs = 0;
+    m_stalls.clear();
     m_timer.start();
     emit runningChanged();
     emit tickChanged();
@@ -59,6 +60,8 @@ void Sequence::poll()
 {
     const qint64 clock = nowNs();
     if (clock - m_lastPoll > m_maxGapNs) { m_maxGapNs = clock - m_lastPoll; m_maxGapTick = m_tick; }
+    if (clock - m_lastPoll > 1000000000LL / m_t.tickHz() && m_stalls.size() < 64)
+        m_stalls.append({m_tick, double(clock - m_lastPoll) * 1e-6});
     m_lastPoll = clock;
     // Until t = 0 (latency compensation) the sequence waits at tick 0.
     const int now = clock < m_t0 ? 0 : ptm::tickAt(double(clock - m_t0) * 1e-9, m_t.tickHz());

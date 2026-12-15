@@ -24,6 +24,7 @@ struct Cue {
     QString audio;                       // stem name, e.g. "a02_detent_thud"; empty if none
     QHash<QString, QList<Key>> envelopes; // keyed, local ticks
     QHash<QString, double> scalars;       // numeric params
+    QHash<QString, QList<double>> lists;  // flat numeric lists, e.g. stagger_ticks
 };
 
 struct Anchors {

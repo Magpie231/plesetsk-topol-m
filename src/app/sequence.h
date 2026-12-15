@@ -58,6 +58,10 @@ public:
     double maxPollGapMs() const { return m_maxGapNs * 1e-6; }
     int maxPollGapTick() const { return m_maxGapTick; }
     double lastRunSeconds() const { return m_lastRunNs * 1e-9; }
+    // Every gap longer than one tick (8.33 ms) in the last run: the tick it
+    // followed and its length. CONTRACT 5.1 allows none at C00 and C09.
+    struct Stall { int tick; double ms; };
+    const QList<Stall> &stalls() const { return m_stalls; }
 
 public slots:
     void start();                 // click 2; ignored while a sequence is running
@@ -78,5 +82,6 @@ private:
     std::function<qint64(qint64)> m_commit;
     qint64 m_t0 = 0, m_lastPoll = 0, m_maxGapNs = 0, m_lastRunNs = 0;
     int m_maxGapTick = 0;
+    QList<Stall> m_stalls;
     QTimer m_timer;
 };

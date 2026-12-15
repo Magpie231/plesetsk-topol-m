@@ -23,6 +23,7 @@ get_filename_component(PTM_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 add_library(ptmcore STATIC
     app/cues.cpp app/cues.h
     app/audio.cpp app/audio.h
+    app/scene.cpp app/scene.h
     app/noise.cpp app/noise.h)
 target_link_libraries(ptmcore PUBLIC Qt6::Core Qt6::Gui yaml-cpp::yaml-cpp)
 target_compile_definitions(ptmcore PUBLIC PTM_REPO_ROOT="${PTM_REPO_ROOT}")
@@ -72,5 +73,8 @@ add_test(NAME cues COMMAND test_cues)
 add_executable(test_audio tests/test_audio.cpp)
 target_link_libraries(test_audio PRIVATE ptmcore)
 add_test(NAME audio COMMAND test_audio)
+add_executable(test_scene tests/test_scene.cpp)
+target_link_libraries(test_scene PRIVATE ptmcore)
+add_test(NAME scene COMMAND test_scene)
 add_test(NAME pipeline
     COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_pipeline.sh $<TARGET_FILE:plesetsk-topol-m>)

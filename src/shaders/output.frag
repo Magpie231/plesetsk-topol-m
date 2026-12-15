@@ -16,6 +16,7 @@ layout(std140, binding = 0) uniform buf {
     float whiteScale;    // scRGB value of SDR reference white
     float bitDepth;      // output bits per channel, for the dither amplitude
     float tick;          // 120 Hz tick counter
+    float gain;          // 0 = dormant surface (fully transparent), 1 = live
 };
 layout(binding = 1) uniform sampler2D scene;
 layout(binding = 2) uniform sampler2D bloom;
@@ -65,6 +66,10 @@ vec3 srgbEotf(vec3 c)
 
 void main()
 {
+    if (gain <= 0.0) {               // pre-created surface, dormant: alpha 0 (CONTRACT 5.1)
+        fragColor = vec4(0.0);
+        return;
+    }
     vec4 s = texture(scene, qt_TexCoord0);
     if (bloomK > 0.0)
         s = mix(s, tent(bloom, qt_TexCoord0, bloomTexel), bloomK);
