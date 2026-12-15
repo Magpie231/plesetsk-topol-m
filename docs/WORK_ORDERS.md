@@ -35,8 +35,10 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-013](#wo-013) | **Fable** | 5–8 (Prep) | **DONE** | `phase05/scene-and-shaders` | v1.9, WO-011 | Merged to `main` (`ebcdc21`: 0 `D-5` stalls, 13 `.qsb` shaders, 4/4 `ctest`, G.5 readback & ΔE00 `0.014` idle match pass; `D-1`–`D-6` ratified in v1.10) |
 | [WO-014](#wo-014) | **Fable** | 4 (Audit) | **DONE** | `phase04/audit` | WO-012 | Independent Phase 4 audit (`56379a2`, `qa/phase04/AUDIT.md`) — PASS, merged & Phase 4 signed off in v1.11 |
 | [WO-015](#wo-015) | **Astra 6.3** | 2A Delta Audit + 5–10 QA Prep | **DONE** | `phase02/audio-delta-audit` | `8229893` | Phase 2A remaster audio delta sign-off + `scripts/audit_runtime_gates.py` (14/14 tests) merged to `main` (`3ee30c6`) |
-| [WO-016](#wo-016) | **Fable** | 5–7 (Sign-off, **P1**) | **OPEN** | `phase05-07/scene-calibration` | Phase 4 | Calibrate Phases 5–7 against signed `assets/processed/` & `aLLJIVimP7M` (v1.10 `D-1`/`D-4`, `P08` lever hide, `test_audio.cpp` update) + `qa/phase05–07/REPORT.md` |
-| [WO-017](#wo-017) | **Astra 6.3** | 10 (Audit Prep, **P1**) | **OPEN** | `phase10/audit-prep` | Phase 4, WO-015 | Build & unit-test `scripts/phase10_compare.py` (frame-matched side-by-side `aLLJIVimP7M` comparator, cue-duration ±40 ms check, G.9 repo scan) |
+| [WO-016](#wo-016) | **Fable** | 5–7 (Sign-off) | **IN_REVIEW** | `phase05-07/scene-calibration` | Phase 4 | Phase 5 ready for Astra audit (`4e40213`, `WO-018`); Lead visual QA found 4 Phase 6–7 fixes (`P04` hinge shift, G.4 treeline, smoke/fireball realism, vignette rim) rolled into `WO-019` |
+| [WO-017](#wo-017) | **Astra 6.3** | 10 (Audit Prep) | **DONE** | `phase10/audit-prep` | Phase 4, WO-015 | `scripts/phase10_compare.py` + `phase10_checks.py` + locked audio test fix merged to `main` (`787c938`: 10/10 + 14/14 tests pass) |
+| [WO-018](#wo-018) | **Astra 6.3** | 5 (Audit, **P1**) | **OPEN** | `phase05/audit` | WO-016 | Independent Phase 5 audit (`qa/phase05/AUDIT.md`) of `origin/phase05-07/scene-calibration` (`4e40213`) + multi-sampler shader binding audit |
+| [WO-019](#wo-019) | **Fable** | 6–9 (Polish, Breakout, Audio & Installer, **P1**) | **OPEN** | `phase06-09/polish-and-breakout` | WO-016, WO-017 | Fix Phase 6 `P04` left-hinge shift, Phase 7 G.4 treeline + 1:1 dense soot/fireball look + vignette edge, complete Phases 8–9 reports & `tools/install.sh --rollback` |
 
 ---
 
@@ -506,10 +508,10 @@ While Fable audits Phase 4 (`WO-014`) and prepares Phases 5–10 sign-offs, buil
 ---
 
 ## WO-016
-- **Assignee:** **Fable** (**Priority 1**)
-- **Auditor:** **Astra 6.3** (Phases 5–7 independent audit once pushed)
+- **Assignee:** **Fable**
+- **Auditor:** **Astra 6.3** (Phase 5 audit under `WO-018`; Phases 6–7 audit after `WO-019`)
 - **Phase:** Phases 5, 6 & 7 — Final Calibration, Visual Look Lock & Owner Sign-Off Reports
-- **Status:** `OPEN`
+- **Status:** `IN_REVIEW` (`4e40213` on `phase05-07/scene-calibration` — Phase 5 clean and dispatched to Astra `WO-018`; Lead visual inspection of `side_by_side_refs.png` & `sabots_vs_S03.png` identified 4 concrete Phase 6–7 fixes rolled into `WO-019`)
 - **Base / Branch:** `main` (Contract v1.11, Phases 1–4 signed off) → `phase05-07/scene-calibration`
 - **Allowed Paths:** `src/`, `tools/`, `qa/phase05/REPORT.md`, `qa/phase06/REPORT.md`, `qa/phase07/REPORT.md` (do **NOT** touch `docs/`, `scripts/`, or `assets/`; keep PNG/EXR captures gitignored under `qa/phaseNN/` and reference them by path + sha256 in `REPORT.md`)
 - **Governing Specs:** `CONTRACT.md` §1–§5, §7.1–§7.2, §8 (v1.11); `TIMELINE_CUES.md` §4–§5; `QA_GATES.md` Phases 5–7, G.1, G.3–G.9; `scripts/runtime_gates.md`
@@ -546,9 +548,9 @@ Phases 1–4 are now **signed off and merged on `main`** (`assets/processed/` + 
 ---
 
 ## WO-017
-- **Assignee:** **Astra 6.3** (Auditor Prep, **Priority 1** parallel track while Fable runs `WO-016`)
+- **Assignee:** **Astra 6.3** (Auditor Prep)
 - **Phase:** Phase 10 — Side-by-Side Reference Comparator & Full Repo Audit Prep
-- **Status:** `OPEN`
+- **Status:** `DONE` (`787c938` merged to `main` — 10/10 `test_phase10_compare.py` + 14/14 `test_audit_runtime_gates.py` pass)
 - **Base / Branch:** `main` (Contract v1.11) → `phase10/audit-prep`
 - **Allowed Paths:** `scripts/` (do **NOT** touch `assets/`, `docs/`, `src/`, `tools/`, or `qa/`)
 - **Governing Specs:** `CONTRACT.md` §5.1–§5.4, §6, §10 (v1.11); `TIMELINE_CUES.md` §3–§5; `QA_GATES.md` G.1–G.10, Phase 10
@@ -573,3 +575,61 @@ While Fable executes Phases 5–7 live calibration (`WO-016`), build and unit-te
 ### Verification & Handoff
 - Run `scripts/test_phase10_compare.py -v` and `scripts/test_audit_runtime_gates.py -v` (all passing, 0 skips where inputs exist).
 - Confirm only `scripts/` is modified, commit, and push `phase10/audit-prep` to `origin`.
+
+---
+
+## WO-018
+- **Assignee:** **Astra 6.3** (Independent Auditor, **Priority 1**)
+- **Phase:** Phase 5 — Independent Audit (`qa/phase05/AUDIT.md`) + Multi-Sampler Shader Check
+- **Status:** `OPEN`
+- **Base / Branch:** `main` (Contract v1.11) → `phase05/audit`
+- **Allowed Paths:** `qa/phase05/AUDIT.md` (append-only; do **NOT** modify `src/`, `tools/`, `assets/`, `docs/`, or `qa/phase05/REPORT.md`)
+- **Audited Commit:** `origin/phase05-07/scene-calibration` @ `4e40213` (base `5d5e960`, Contract v1.11)
+- **Governing Specs:** `CONTRACT.md` §1.1–§1.3, §4.1, §5.1–§5.4, §7.1–§7.3 (v1.11); `QA_GATES.md` Phase 5, G.1, G.3, G.5, G.6, G.8, G.9
+
+### Independent Audit Tasks
+1. Inspect `origin/phase05-07/scene-calibration` (`4e40213`):
+   - Verify G.1 strict ownership across `5d5e960..4e40213` (only `src/`, `tools/`, and `qa/phase05–07/REPORT.md` touched) and clean G.9 repo scan via `scripts/phase10_compare.py` / `git grep` (`0` hits for `refs/`, `assets/motion_studies/`, `K00`, or video decoders).
+   - Independently build `src/` (using the PipeWire header setup documented in `src/README.md`) and run `ctest` (4/4), `tools/check-cues.py` (12/12), `tools/check-audio.py` (23/23), `tools/snap-stage.sh` (native 3840×2160, HDR scRGB FP16, deterministic `stage_t0000.png` hash match), `--self-check` (G.5 premultiplied edge, LUT entries, 16-bit upload precision), and `--idle-match` (mean ΔE2000 ≤ 2, p99 ≤ 5).
+   - Independently run `scripts/audit_runtime_gates.py --check-g3` on `stage_t0000.png` for both `vignette` and `sky` masks (`< 0.5 %` constant 9×9 blocks) and review the `+3 EV` crops.
+   - Independently measure **G.6 idle GPU increase (`< 2 %`)** on a quiet host (`gpu_busy_percent` at 10 Hz × 60 s, idle vs stopped) and run `tools/focus-smoke.sh` (confirming `bottom` layer, DP-1, `A05`-only input region, `keyboard: none`).
+2. **Follow-up on Fable's `qa/phase05/REPORT.md` §2 binding warning:**
+   - Inspect `src/shaders/smoke.frag`, `src/shaders/pad.frag`, `src/shaders/sprite.frag`, and their QML bindings (`BaseScene.qml`, `FxScene.qml`, `PlateSprite.qml`) to verify whether any other multi-sampler shader shares the binding-order quirk Fable found in `output.frag`, and note any findings clearly for `WO-019`.
+3. Write `qa/phase05/AUDIT.md` with independent command outputs, explicit Pass/Fail verdicts for every Phase 5 gate item (noting live pointer right-click verification as a Lead manual check on desktop), and your Auditor sign-off citing `4e40213`. Commit and push `phase05/audit` to `origin`.
+
+---
+
+## WO-019
+- **Assignee:** **Fable** (**Priority 1**)
+- **Auditor:** **Astra 6.3** (Phases 6–9 independent audit once pushed)
+- **Phase:** Phases 6–7 Lead Visual/Gate Fixes + Phases 8–9 Breakout, Audio Lock & `tools/install.sh`
+- **Status:** `OPEN`
+- **Base / Branch:** `phase05-07/scene-calibration` (`4e40213`, merge latest `main` to pull in `scripts/phase10_compare.py`) → `phase06-09/polish-and-breakout`
+- **Allowed Paths:** `src/`, `tools/`, `qa/phase06/REPORT.md`, `qa/phase07/REPORT.md`, `qa/phase08/REPORT.md`, `qa/phase09/REPORT.md` (do **NOT** touch `docs/`, `scripts/`, or `assets/`)
+- **Governing Specs:** `CONTRACT.md` §1–§8, §10 (v1.11); `TIMELINE_CUES.md` §4–§5; `QA_GATES.md` Phases 6–9, G.1–G.10
+
+### Part 1 — Lead Visual QA & Gate Rulings on `WO-016` (`4e40213`)
+Lead inspected `qa/phase05/stage_t0000.png` (Phase 5 looks great and is in Astra's audit under `WO-018`), `qa/phase06/lever_armed_vs_thrown.png` (clean!), `qa/phase06/sabots_vs_S03.png`, and `qa/phase07/side_by_side_refs.png`. Fix these **four concrete items** before Phases 6–7 audit:
+
+1. **Phase 6 — Fix Open Lid (`P04`) `centre_inventory()` Sensor Shift (`src/app/scene.cpp`):**
+   - Look at `sabots_vs_S03.png` and `side_by_side_refs.png`: the open lid (`P04_lid_open125`) currently renders **shifted to the right and floating above the collar** instead of bolted to the **LEFT hinge `A02` (`[0.2797, 0.7778]`→`[0.3078, 0.8639]`) swinging open to the LEFT** (extending off the left edge of the frame as in `aLLJIVimP7M` `S01`).
+   - Root cause: `scripts/render_raw_plates_blender.py` (`hero_disc("P04")` line 750) calls `centre_inventory()`, which applies a camera sensor translation (`cam.data.shift_x`, `shift_y`) to center the open lid inside `P04_lid_open125.png`. Undo that sensor shift in `Lid::pose()` (matching `P04`'s hinge lug to `A02` left) so the lid swings cleanly from `A03` closed → `P05` edge-on → `P04` open off the left side, and re-verify `--lid-blend` (`≤ 5 %` both opening and `C16` closing).
+2. **Phase 7 — Fix G.4 Treeline Back-Lit Failure (`+98.84 %` → `≤ 10 %` PASS):**
+   - In `pad.frag`, for upright far foliage (`matid == 8`), bound/override the reconstructed world depth along the view ray to the treeline's true plane distance behind the apron (derived from the `A09` / apron back edge, ~`32 m`), eliminating the ill-conditioned `37–84 m` height-plane blowup near camera height `3.37 m`. Re-run `--backlit 1301` confirming **5/5 receivers pass `≤ 10 %`**.
+3. **Phase 7 — Upgrade Smoke, Fireball, Puddle Dominance & Vignette Rim to 1:1 `aLLJIVimP7M` Look:**
+   - **Smoke (`smoke.frag` + `scenebridge.cpp`):** Look at `side_by_side_refs.png`: the reference plume (`S01 f0240`, `S03 f0614`, `S04 f0800`) is a **thick, opaque, dark charcoal-ochre billowing soot cloud** (occluding the treeline/lid behind it!) whose **underbelly and inner folds blaze saturated sodium-orange (`L07`)** from the collar fireball below, with a **broad boiling ground cloud** and a **towering mushrooming stem/cap**. Increase smoke optical density/extinction and billow scale while keeping slice count bounded (e.g. ~14–18 well-placed overlapping puffs with tight quads & empty-pixel early-out) so peak frame time stays `≤ 8.33 ms`. Darken upper/outer shadowed soot albedo so top billows read as heavy dark ochre-grey (`L08`), not wispy translucent brown.
+   - **Fireball (`fireball.frag`):** Replace the soft desaturated white disc with a **sculpted, curl-turbulent incandescent yellow-orange-white fireball** (`thermal_lut` core + structured mid-plume orange folds `L07`), avoiding a flat white featureless blob.
+   - **Wet-puddle streak dominance (`pad.frag`):** Tune `matid == 1` (wet film) GGX specular response vs `matid == 2` (dry concrete) diffuse gain so crisp elongated amber puddle streaks clearly outshine nearby dry concrete while keeping `L06`/`R07` ΔE00 `≤ 6` (and check if the `output.frag` / vignette perimeter had a faint bright rounded-rect border in `side_by_side_refs.png` — eliminate any border halo/outline completely!).
+   - Run `scripts/phase10_compare.py` on your calibrated offline stills and attach the updated side-by-side comparison hash + ΔE2000 summary in `qa/phase07/REPORT.md` (also update `qa/phase06/REPORT.md` with the fixed left-opening lid stills & `--lid-blend`).
+
+### Part 2 — Phase 8 Breakout, Phase 9 Audio Lock & `tools/install.sh`
+4. **Phase 8 Breakout & Side-Monitor Flash (`qa/phase08/REPORT.md`):**
+   - Verify 0 px widget/overlay alignment with an offset test pattern, per-surface debug captures proving zero double draw (`BaseScene` vs `FxScene`), zero-halo breakout over `#000000`, `#FFFFFF`, and `#FF8800` test windows and Plasma panels, radial amber HDR spill G.3 banding (`< 0.5 %` via `audit_runtime_gates.py --check-g3`), side-monitor inner-edge flash (`HDMI-A-1` right, `DP-2` left, active `C09`→`C12`, dithered, `≤ 3` flashes/s, `±1` refresh), G.8 focus & click-through (`tools/focus-smoke.sh` + clean automated typing/click test where feasible on Wayland), G.6 all-4-surfaces peak `≤ 8.33 ms`, post-`C17` dormant restoration, and KWin direct-scanout observation (`v1.10 D-5`).
+5. **Phase 9 Audio Lock & Micro-Impulse (`qa/phase09/REPORT.md`):**
+   - Verify live PipeWire playback of the remastered Plesetsk stems (`8229893`, `tools/check-audio.py` 23/23), `L_audio` query & §8 v1.9 start compensation logged, sink-monitor summed mix true peak `≤ −1.0 dBTP`, sink-drop resilience, sub-pixel 150 ms deterministic micro-impulse (`≤ 4 px`), unchanged host `clock.min-quantum`, and **G.10 A/V sync (`±1 tick` = `±8.33 ms`)** via `tools/qa-capture.sh` + `scripts/audit_runtime_gates.py --check-phase10` (plus document whether a physical DAC→AIR 192|4 loopback cable is patched on host `black` or requires Lead to patch for the acoustic loopback sub-check).
+6. **Installer (`tools/install.sh` + `--rollback`):**
+   - Implement and test `tools/install.sh` (installs binary, shaders, assets, and systemd user unit / autostart cleanly to user prefix without requiring `sudo`) and `tools/install.sh --rollback` (restores prior state cleanly), recording both test outputs in `qa/phase09/REPORT.md`.
+
+### Verification & Handoff
+- Clean Ninja build (0 warnings), 4/4 `ctest`, 12/12 `check-cues.py`, 23/23 `check-audio.py`, 3/3 `check-stalls.sh` (0 stalls > 8.33 ms), G.9 Ban List grep (`0` hits), and updated `qa/phase06/REPORT.md`, `qa/phase07/REPORT.md`, `qa/phase08/REPORT.md`, `qa/phase09/REPORT.md`.
+- Commit (`src/`, `tools/`, `qa/phase06–09/REPORT.md` only) and push `phase06-09/polish-and-breakout` to `origin`.
