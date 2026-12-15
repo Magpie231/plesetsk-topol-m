@@ -21,10 +21,11 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-001](#wo-001) | Astra 6.3 / Lead | 1 | **DONE** | `phase01/reference-lock` | — | Reference dissection, locked `CUES(t)`, S01 anchors/camera, `R01`–`R09` (`00723a8`) |
 | [WO-002](#wo-002) | Fable | 1 (Audit) | **DONE** | `phase01/reference-lock` | WO-001 | Independent Phase 1 audit (`qa/phase01/AUDIT.md`, `fa84642`) |
 | [WO-003](#wo-003) | Lead (`Magpie231`) | 2A | **IN_REVIEW** | `phase02/audio-stems` | Phase 1 | Mastered 48 kHz PipeWire foley stems (`a01`–`a06`, `cb1831e`, −2.10 dBTP trial sum) — awaiting Astra audit |
-| [WO-004](#wo-004) | Gemini (Neon) | 2B | **OPEN** | `phase02/motion-studies` | Phase 1 | Isolated smoke & sabot motion studies + `assets/motion_studies/MANIFEST.json` |
+| [WO-004](#wo-004) | Gemini (Neon) | 2B | **IN_REVIEW** | `phase02/motion-studies` | Phase 1 | Isolated smoke (`M01`) & sabot (`M02`) 1080p60 motion studies (`dfb6902`, binaries gitignored) — awaiting Astra audit |
 | [WO-005](#wo-005) | **Astra 6.3** (v1.6) | 3 (P1) | **OPEN** | `phase03/raw-plates` | Phase 1 | Shadowless `#000000` matte plates `P00`–`P11` (+ `_white` pairs) + `K00` Master Key Art (Auditor: Fable) |
 | [WO-006](#wo-006) | **Astra 6.3** | 4 (Prep, P2) | **OPEN** | `phase04/prep-bakers` | Phase 1 | Zero-plate-dependency bakers (`bake_bluenoise.py`, `bake_curl.py`, `bake_lut.py`) & `verify_assets.py` |
 | [WO-007](#wo-007) | Fable | 5 (Prep) | **OPEN** | `phase05/wayland-scaffold` | Phase 1 | Qt6/LayerShellQt/HDR scaffold, `CUES(t)` parser, `tools/snap-stage.sh`, KWin Phase 10 capture spike |
+| [WO-008](#wo-008) | **Astra 6.3** | 2 (Audit, P1) | **OPEN** | `phase02/audit` | WO-003, WO-004 | Independent Phase 2 audit (`qa/phase02/AUDIT.md`) covering `phase02/audio-stems` (`cb1831e`) & `phase02/motion-studies` (`dfb6902`) |
 
 ---
 
@@ -70,7 +71,7 @@ Commit and push `phase02/audio-stems` for Astra 6.3's Phase 2 audit (paired with
 ## WO-004
 - **Assignee:** Gemini (Neon)
 - **Phase:** Phase 2B — Isolated Smoke & Sabot Motion Studies
-- **Status:** `OPEN`
+- **Status:** `IN_REVIEW` (`dfb6902` on `phase02/motion-studies`, awaiting Astra 6.3 Phase 2 audit under `WO-008`)
 - **Base / Branch:** `main` (`00723a8`) → `phase02/motion-studies`
 - **Allowed Paths:** `assets/motion_studies/MANIFEST.json`, `qa/phase02/REPORT.md` (append Neon section; **never commit video binaries** — `.gitignore` excludes them)
 - **Governing Specs:** `CONTRACT.md` §3.1, §3.5, §5.2, §9.2; `QA_GATES.md` Phase 2
@@ -202,3 +203,28 @@ While Phases 2–4 assets are in production, build and verify the zero-asset run
 ### Verification & Handoff
 - Verify clean build, `CUES(t)` unit tests, HDR negotiation log, G.8 focus/click-through smoke test, G.9 Ban List grep clean (`0` hits), and `tools/snap-stage.sh` native 4K assertions.
 - Push `phase05/wayland-scaffold` to `origin` and report commit hash + spike recommendation to Lead.
+
+---
+
+## WO-008
+- **Assignee:** **Astra 6.3** (Auditor, **Priority 1** alongside `WO-005`)
+- **Phase:** Phase 2 — Independent Audit (`qa/phase02/AUDIT.md`)
+- **Status:** `OPEN`
+- **Base / Branch:** `main` → `phase02/audit`
+- **Allowed Paths:** `qa/phase02/AUDIT.md` (append-only; do **NOT** modify `assets/audio/`, `assets/motion_studies/`, `docs/`, or `qa/phase02/REPORT.md`)
+- **Audited Commits:**
+  - Phase 2A (`WO-003`): `phase02/audio-stems` @ `cb1831e`
+  - Phase 2B (`WO-004`): `phase02/motion-studies` @ `dfb6902`
+- **Governing Specs:** `CONTRACT.md` §5.2, §8, §9.2; `QA_GATES.md` Phase 2, G.1
+
+### Independent Audit Tasks
+1. Inspect `origin/phase02/audio-stems` (`cb1831e`):
+   - Verify all 6 stems (`a01`–`a06`) are 48 kHz, 24-bit stereo WAV (`pcm_s24le`) and match `assets/audio/MANIFEST.json` SHA-256 digests.
+   - Independently re-run `ffmpeg ebur128=peak=true` on all 6 stems and verify the Phase 1 cue-aligned trial sum (`qa/phase02/trial_sum.wav` or freshly reconstructed from locked `TIMELINE_CUES.md` ticks) peaks at `≤ −1.0 dBTP`.
+   - Independently verify transient sample markers (`a01`, `a02`, `a04`), zero DC offset, zero start/end clicks, and tail decay `< −60 dBFS` before EOF on every stem.
+2. Inspect `origin/phase02/motion-studies` (`dfb6902`) and local gitignored binaries in `assets/motion_studies/`:
+   - Verify `M01_smoke_folds.mp4` (`1920×1080 @ 60 fps`, `4.0 s`) and `M02_sabot_tumbling.mp4` (`1920×1080 @ 60 fps`, `2.5 s`) match `assets/motion_studies/MANIFEST.json` SHA-256 digests and `ffprobe` metadata.
+   - Visually inspect sample frames of `M01` and `M02` to confirm isolated subjects (zero text, zero UI, not a re-cut of `aLLJIVimP7M`), inner-fold vs. outer-billow smoke contrast (`M01`), and 5 tumbling sabot strips on arcs (`M02`).
+   - Confirm zero video binaries are committed in `origin/phase02/motion-studies` (`git ls-files assets/motion_studies`).
+3. Verify G.1 ownership compliance across both branches.
+4. Write `qa/phase02/AUDIT.md` with independent command outputs, explicit Pass/Fail verdicts for every Phase 2 gate item, and your Auditor sign-off citing `cb1831e` and `dfb6902`. Commit and push `phase02/audit` to `origin`.
