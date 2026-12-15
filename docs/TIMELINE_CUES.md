@@ -1,6 +1,6 @@
 # TIMELINE_CUES — Deterministic `CUES(t)` Schema
 
-> **Status:** schema v1.1, proposed widget reset · 2026-12-15. **Values are locked in Phase 1** (owner:
+> **Status:** schema v1.2, proposed visual preview · 2026-12-15. **Values are locked in Phase 1** (owner:
 > Astra 6.3; the lead merges). Governing rules: [`CONTRACT.md`](CONTRACT.md) §0.2, §3.6, §8.
 > The `yaml cues` block in §4 is canonical and machine-read by `src/`, `tools/` and `scripts/`.
 > Nothing may keep a hand-edited copy.
@@ -44,7 +44,7 @@ Therefore:
 | `dur_ticks` | int \| null | Duration, for events that have one |
 | `tol_ticks` | int | Allowed ± deviation in Phase 10 |
 | `ref` | `{shot, frame, ts}` \| null | Where it was measured in `aLLJIVimP7M` |
-| `derived` | bool | `true` if chained across shots (§2.4) |
+| `derived` | bool | `true` for a derived cue (§2.4) or authored preview |
 | `anchor` | anchor ID \| null | From CONTRACT §5.3 |
 | `params` | map | Cue parameters, e.g. emitter `(pos, radius, linear_intensity, kelvin)`, envelope keys, lid angle |
 | `audio` | stem ID \| null | From CONTRACT §8 |
@@ -65,6 +65,7 @@ The event list and its order are fixed now, from launch physics and the CONTRACT
 schema: 1
 version: 0                      # evidence revision, independent of schema
 locked: false                   # Locked in Phase 1
+basis: artistic_preview          # visual beats only, no source-frame or physical timing claims
 clock: {tick_hz: 120, ref_fps: 25, ref_id: aLLJIVimP7M}
 seeds:                          # fixed for determinism (CONTRACT §3.6); change = amendment
   sabots: 0x544F504D            # "TOPM"
@@ -80,37 +81,213 @@ shots:
   - {id: S07, first_frame: 1563, last_frame: 1651, camera: "Distant view across treetops, pale cloud", use: [colour, motion]}
   - {id: S08, first_frame: 1652, last_frame: 1652, camera: "Black end frame, no camera image", use: [timing]}
 cues:
-  - {id: C00, name: commit,                tick: 0,    dur_ticks: 0,    tol_ticks: 1, ref: null, derived: true,  anchor: A05_hover_trigger,    params: {},                         audio: a02_detent_thud,     phase: 6}
-  - {id: C01, name: trigger_fade_out,      tick: 0,    dur_ticks: 24,   tol_ticks: 3, ref: null, derived: true,  anchor: A05_hover_trigger,    params: {curve: smoothstep},        audio: null,                phase: 6}
-  - {id: C02, name: hydraulics_start,      tick: null, dur_ticks: null, tol_ticks: 3, ref: null, derived: false, anchor: A02_lid_hinge_axis,   params: {},                         audio: a03_hatch_hydraulics, phase: 6}
-  - {id: C03, name: lid_unlatch,           tick: null, dur_ticks: null, tol_ticks: 3, ref: null, derived: false, anchor: A02_lid_hinge_axis,   params: {},                         audio: null,                phase: 6}
-  - {id: C04, name: lid_swing_begin,       tick: null, dur_ticks: null, tol_ticks: 3, ref: null, derived: false, anchor: A02_lid_hinge_axis,   params: {angle_curve: []},          audio: null,                phase: 6}
-  - {id: C05, name: lid_open_stop,         tick: null, dur_ticks: null, tol_ticks: 3, ref: null, derived: false, anchor: A02_lid_hinge_axis,   params: {angle_deg: 125, overshoot_deg: null}, audio: null,     phase: 6}
-  - {id: C06, name: mortar_ejection,       tick: null, dur_ticks: null, tol_ticks: 1, ref: null, derived: false, anchor: A07_ignition_origin,  params: {eject_velocity_mps: null, shock_px_max: 6}, audio: a04_mortar_thump, phase: 6}
-  - {id: C07, name: sabot_separation,      tick: null, dur_ticks: null, tol_ticks: 3, ref: null, derived: false, anchor: A06_sabot_spawn_ring, params: {count: null, radial_mps: null}, audio: null,        phase: 6}
-  - {id: C08, name: hull_clears_collar,    tick: null, dur_ticks: null, tol_ticks: 3, ref: null, derived: false, anchor: A03_collar_rim,       params: {},                         audio: null,                phase: 6}
-  - {id: C09, name: first_stage_ignition,  tick: null, dur_ticks: null, tol_ticks: 1, ref: null, derived: false, anchor: A07_ignition_origin,  params: {emitter: null, shock_px_max: 6}, audio: a05_motor_roar, phase: 7}
-  - {id: C10, name: peak_ignition,         tick: null, dur_ticks: null, tol_ticks: 3, ref: null, derived: false, anchor: A07_ignition_origin,  params: {emitter: null, bloom_k: null, veil: true}, audio: a06_sub_bass, phase: 7}
-  - {id: C11, name: plume_column_formed,   tick: null, dur_ticks: null, tol_ticks: 3, ref: null, derived: false, anchor: A07_ignition_origin,  params: {plume_lights: null},       audio: null,                phase: 7}
-  - {id: C12, name: hull_exits_canvas_top, tick: null, dur_ticks: null, tol_ticks: 3, ref: null, derived: false, anchor: null,                 params: {},                         audio: null,                phase: 8}
-  - {id: C13, name: emitter_fades,         tick: null, dur_ticks: null, tol_ticks: 3, ref: null, derived: false, anchor: A07_ignition_origin,  params: {curve: null},              audio: null,                phase: 7}
-  - {id: C14, name: smoke_dissipation,     tick: null, dur_ticks: null, tol_ticks: 6, ref: null, derived: true,  anchor: null,                 params: {curve: null},              audio: null,                phase: 7}
-  - {id: C15, name: heat_haze_fade,        tick: null, dur_ticks: null, tol_ticks: 6, ref: null, derived: true,  anchor: A03_collar_rim,       params: {haze_px_max: 2},           audio: null,                phase: 7}
+  - id: C00
+    name: commit
+    tick: 0
+    dur_ticks: 0
+    tol_ticks: 1
+    ref: null
+    derived: true
+    anchor: A05_hover_trigger
+    params: {}
+    audio: a02_detent_thud
+    phase: 6
+  - id: C01
+    name: trigger_fade_out
+    tick: 0
+    dur_ticks: 24
+    tol_ticks: 3
+    ref: null
+    derived: true
+    anchor: A05_hover_trigger
+    params: {curve: smoothstep, opacity: [[0, 1], [24, 0]]}
+    audio: null
+    phase: 6
+  - id: C02
+    name: hydraulics_start
+    tick: 24
+    dur_ticks: 336
+    tol_ticks: 1
+    ref: null
+    derived: true
+    anchor: A02_lid_hinge_axis
+    params: {curve: smoothstep, gain: [[0, 0], [12, 1], [300, 1], [336, 0]]}
+    audio: a03_hatch_hydraulics
+    phase: 6
+  - id: C03
+    name: lid_unlatch
+    tick: 48
+    dur_ticks: 12
+    tol_ticks: 3
+    ref: null
+    derived: true
+    anchor: A02_lid_hinge_axis
+    params: {accent_ticks: 12}
+    audio: null
+    phase: 6
+  - id: C04
+    name: lid_swing_begin
+    tick: 60
+    dur_ticks: 300
+    tol_ticks: 3
+    ref: null
+    derived: true
+    anchor: A02_lid_hinge_axis
+    params: {curve: smoothstep, angle_curve: [[0, 0], [300, 125]]}
+    audio: null
+    phase: 6
+  - id: C05
+    name: lid_open_stop
+    tick: 360
+    dur_ticks: 60
+    tol_ticks: 3
+    ref: null
+    derived: true
+    anchor: A02_lid_hinge_axis
+    params: {angle_deg: 125, overshoot_deg: 0}
+    audio: null
+    phase: 6
+  - id: C06
+    name: mortar_ejection
+    tick: 420
+    dur_ticks: 96
+    tol_ticks: 1
+    ref: null
+    derived: true
+    anchor: A07_ignition_origin
+    params: {curve: smoothstep, shock_px_max: 6, shock_px: [[0, 0], [9, 5], [42, 0]], shadow: [[0, 0], [30, 1], [96, 0]]}
+    audio: a04_mortar_thump
+    phase: 6
+  - id: C07
+    name: sabot_separation
+    tick: 456
+    dur_ticks: 156
+    tol_ticks: 3
+    ref: null
+    derived: true
+    anchor: A06_sabot_spawn_ring
+    params: {count: 5, curve: smoothstep, stagger_ticks: [0, 3, 7, 9, 14], sprite_opacity: [[0, 0], [6, 1], [102, 1], [142, 0]]}
+    audio: null
+    phase: 6
+  - id: C08
+    name: hull_clears_collar
+    tick: 492
+    dur_ticks: 24
+    tol_ticks: 3
+    ref: null
+    derived: true
+    anchor: A03_collar_rim
+    params: {curve: smoothstep, occlusion: [[0, 1], [24, 0]]}
+    audio: null
+    phase: 6
+  - id: C09
+    name: first_stage_ignition
+    tick: 516
+    dur_ticks: 24
+    tol_ticks: 1
+    ref: null
+    derived: true
+    anchor: A07_ignition_origin
+    params: {curve: smoothstep, shock_px_max: 6, shock_px: [[0, 0], [6, 6], [24, 0]], light: [[0, 0], [24, 1]], smoke: [[0, 0], [24, 0.24]], bloom_k: [[0, 0], [24, 0.15]]}
+    audio: a05_motor_roar
+    phase: 7
+  - id: C10
+    name: peak_ignition
+    tick: 540
+    dur_ticks: 60
+    tol_ticks: 1
+    ref: null
+    derived: true
+    anchor: A07_ignition_origin
+    params: {curve: smoothstep, light: [[0, 1], [60, 0.62]], bloom_k: [[0, 0.15], [60, 0.06]], veil: [[0, 0], [6, 1], [42, 0]], smoke: [[0, 0.24], [60, 0.65]]}
+    audio: a06_sub_bass
+    phase: 7
+  - id: C11
+    name: plume_column_formed
+    tick: 600
+    dur_ticks: 120
+    tol_ticks: 3
+    ref: null
+    derived: true
+    anchor: A07_ignition_origin
+    params: {curve: smoothstep, light: [[0, 0.62], [120, 0.34]], smoke: [[0, 0.65], [120, 1]], haze_px: [[0, 0], [120, 2]], bloom_k: [[0, 0.06], [120, 0.04]], plume_lights: 6}
+    audio: null
+    phase: 7
+  - id: C12
+    name: hull_exits_canvas_top
+    tick: 660
+    dur_ticks: 0
+    tol_ticks: 3
+    ref: null
+    derived: true
+    anchor: null
+    params: {sprite_out_of_view: true}
+    audio: null
+    phase: 8
+  - id: C13
+    name: emitter_fades
+    tick: 720
+    dur_ticks: 240
+    tol_ticks: 3
+    ref: null
+    derived: true
+    anchor: A07_ignition_origin
+    params: {curve: smoothstep, light: [[0, 0.34], [240, 0]], bloom_k: [[0, 0.04], [240, 0]]}
+    audio: null
+    phase: 7
+  - id: C14
+    name: smoke_dissipation
+    tick: 840
+    dur_ticks: 720
+    tol_ticks: 6
+    ref: null
+    derived: true
+    anchor: null
+    params: {curve: smoothstep, smoke: [[0, 1], [720, 0]]}
+    audio: null
+    phase: 7
+  - id: C15
+    name: heat_haze_fade
+    tick: 1320
+    dur_ticks: 300
+    tol_ticks: 6
+    ref: null
+    derived: true
+    anchor: A03_collar_rim
+    params: {curve: smoothstep, haze_px_max: 2, haze_px: [[0, 2], [300, 0]]}
+    audio: null
+    phase: 7
   - id: C16
     name: lid_close
-    tick: null
+    tick: 1680
     dur_ticks: 120
     tol_ticks: 1
     ref: null
     derived: true
     anchor: A02_lid_hinge_axis
-    params:
-      curve: smoothstep
-      angle_curve: [[0, 125], [120, 0]]  # local widget ticks, degrees, provisional art direction
+    params: {curve: smoothstep, angle_curve: [[0, 125], [120, 0]]}
     audio: a03_hatch_hydraulics
     phase: 6
-  - {id: C17, name: return_to_idle,        tick: null, dur_ticks: 0,    tol_ticks: 6, ref: null, derived: true,  anchor: null,                 params: {},                         audio: null,                phase: 8}
+  - id: C17
+    name: return_to_idle
+    tick: 1800
+    dur_ticks: 0
+    tol_ticks: 6
+    ref: null
+    derived: true
+    anchor: null
+    params: {}
+    audio: null
+    phase: 8
 ```
+
+The preview uses a 15-second edit designed for the desktop. All cue times are authored
+on the widget clock. No timestamp maps them to the source. All envelope keys are local
+ticks. Apply smoothstep to each consecutive pair and hold endpoints across gaps.
+The five decorative sprites each use a local opacity envelope delayed by the listed
+stagger. The final sprite finishes at the end of C07. Light, smoke, shadow, veil,
+occlusion and opacity are dimensionless weights. Fire colours must still come from
+the sampled LUT. These choices are for visual review while the measured gate is open.
 
 C00 is tick zero. The shockwave and heat-haze caps remain 6 px and 2 px. The overlay
 runs from C00 to C17 and the side flash from C09 to C12. The derived C16 animation
@@ -146,6 +323,29 @@ samples:
   - {id: R06, use: fold, shot: S04, frame: 800, ts: "00:32.000", polygon_px: [[187,431],[239,416],[273,456],[261,510],[217,531],[179,482]], clipped_pct: 0.000000}
   - {id: R07, use: puddle, shot: S01, frame: 240, ts: "00:09.600", polygon_px: [[939,586],[995,577],[1041,576],[1018,593],[948,604]], clipped_pct: 0.000000}
 ```
+
+### 5.1 Additional colour targets for visual review
+
+These regions complement the LUT samples. Compare the two concrete samples at
+identical coordinates to isolate the change in illumination. Compare the two smoke
+regions from S04 within a single image. The sky regions capture the vertical gradient.
+The preview grader uses the displayed colour in each region and excludes clipped
+pixels. These additional swatches do not change the required sample categories.
+
+```yaml look
+regions:
+  - {id: L01, name: Upper sky, frame: 0, box: [265,60,956,193]}
+  - {id: L02, name: Lower sky, frame: 0, box: [543,290,895,340]}
+  - {id: L03, name: Foliage, frame: 0, box: [530,410,630,451]}
+  - {id: L04, name: Concrete, frame: 0, box: [875,607,1138,670]}
+  - {id: L05, name: Apron at rest, frame: 0, box: [950,580,1010,593]}
+  - {id: L06, name: Apron in light, frame: 240, box: [950,580,1010,593]}
+  - {id: L07, name: Warm fold, frame: 800, box: [460,148,495,187]}
+  - {id: L08, name: Outer smoke, frame: 800, box: [891,390,971,460]}
+```
+
+Boxes are half-open reference pixel coordinates `[left, top, right, bottom]`.
+For a 4K image, multiply each bound by three. Only compare equivalent compositions.
 
 ## 6. Phase 1 lock procedure
 1. `ffprobe` the local reference (see [`refs/README.md`](../refs/README.md)), and record the

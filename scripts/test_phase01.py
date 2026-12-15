@@ -5,6 +5,7 @@ from unittest.mock import patch
 import numpy as np
 import yaml
 import verify_phase01 as qa
+import phase01_look as look
 
 
 class Phase01Checks(unittest.TestCase):
@@ -69,6 +70,35 @@ class Phase01Checks(unittest.TestCase):
         rows[15]["dur_ticks"] -= 1
         rows[17]["tick"] -= 1
         self.assertRaises(ValueError, qa.reset, rows)
+
+
+class LookChecks(unittest.TestCase):
+    def test_preview_endpoints(self):
+        _, data, curves = look.preview()
+        self.assertEqual(len(curves["light"]), data["cues"][-1]["tick"] + 1)
+        self.assertTrue(all(v[0] == v[-1] == 0 for v in curves.values()))
+
+    def test_light_jump(self):
+        rows = qa.block("cues")["cues"]
+        rows[10]["params"]["light"][0][1] = 0.5
+        with self.assertRaisesRegex(ValueError, "discontinuity"):
+            look.envelope(rows, "light", 1)
+
+    def test_colour_distance(self):
+        self.assertAlmostEqual(look.delta_e((50, 2.6772, -79.7751),
+                                             (50, 0, -82.7485)), 2.0425, places=4)
+        np.testing.assert_allclose(look.lab(np.ones(3)), [100, 0, 0], atol=1e-6)
+
+    def test_native_scale_and_mask(self):
+        ref = np.array([[[30, 70, 110], [255, 255, 255]]], dtype=np.uint8)
+        valid = ref.max(2) < 250
+        four_k = ref.repeat(3, axis=0).repeat(3, axis=1)
+        four_k[:, 3:] = 0
+        self.assertAlmostEqual(look.compare(ref, valid, four_k, "bt1886"), 0.0)
+        four_k[:, :3] = 255
+        self.assertGreater(look.compare(ref, valid, four_k, "bt1886"), 6)
+        with self.assertRaisesRegex(ValueError, "capture"):
+            look.compare(ref, valid, four_k[1:], "bt1886")
 
 
 if __name__ == "__main__":

@@ -229,7 +229,7 @@ def coverage(rows):
 
 def evidence():
     report = SHEET.with_name("REPORT.md").read_text(encoding="utf-8")
-    for path in (MEDIA, MEDIA.parent / "Sarmat-launch.webm", SHEET):
+    for path in (MEDIA, MEDIA.parent / "Sarmat-launch.webm", SHEET, SHEET.with_name("phase01_look.png")):
         label = str(path.relative_to(ROOT))
         require(f"{digest(path)}  {label}" in report, f"unrecorded or changed {label}")
 
@@ -240,9 +240,10 @@ def main():
     index = shots(c["shots"], count)
     print(f"PASS {count} RGB48 frames, {len(index)} contiguous ranges at 25 fps")
     checks = {
-        "locks": lambda: require(all(d["locked"] is True and type(d["version"]) is int
+        "locks": lambda: require(c.get("basis") != "artistic_preview" and
+                                 all(d["locked"] is True and type(d["version"]) is int
                                      and d["version"] == 1 for d in (a, c, s)),
-                                 "expected locked: true and version: 1 in all three blocks"),
+                                 "requires measured evidence, locked: true and version: 1 in all three blocks"),
         "anchors": lambda: anchors(a),
         "camera": lambda: camera(a),
         "cues": lambda: cues(c, index, a["anchors"]),

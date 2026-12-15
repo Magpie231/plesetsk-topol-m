@@ -1,6 +1,6 @@
 # CONTRACT — Plesetsk Topol-M Production Bible
 
-> **Status:** Contract v1.1, proposed widget reset (Phase 1 open) · 2026-12-15
+> **Status:** Contract v1.2, proposed visual preview (Phase 1 open) · 2026-12-15
 > **Authority:** This file is the single source of truth for the project. Where any other file
 > (README, code comment, agent prompt, chat message) disagrees with it, this file wins.
 > **Keywords:** MUST / MUST NOT / SHOULD are used as in RFC 2119. Every MUST is enforced by a
@@ -413,6 +413,8 @@ issue or PR comment addressed to the owner.
 ```yaml anchors
 version: 0            # bump on every lock; Phase 1 sets version 1
 locked: false         # Locked in Phase 1
+# Preview geometry is drawn on a design grid. It cannot calibrate physical distances.
+preview: {projection: screen, horizon_y: 0.54, principal_point: [0.5, 0.5]}
 canvas: {output: DP-1, width_px: 3840, height_px: 2160, space: S}
 scale:
   px_per_m: null      # Locked in Phase 1 (hull length / measured hull px)
@@ -424,14 +426,15 @@ camera:
   vfov_deg: null
   height_m: null
 anchors:
-  A01_silo_center:      {type: point,    xy: null}                                   # Locked in Phase 1
-  A02_lid_hinge_axis:   {type: segment,  a: null, b: null}                           # hinge pivot line of the blast lid
-  A03_collar_rim:       {type: ellipse,  center: null, rx_px: null, ry_px: null, rot_deg: null}
-  A04_mast_bases:       {type: points,   xy: []}                                     # one per lattice mast, left to right
-  A05_hover_trigger:    {type: rect,     xywh: [0.875, 0.85, 0.1, 0.1]}                                 # bottom-right hotspot = toggle housing extent
-  A06_sabot_spawn_ring: {type: ellipse,  center: null, rx_px: null, ry_px: null, rot_deg: null}
-  A07_ignition_origin:  {type: point,    xy: null}                                   # collar-level fireball centre
-  A08_vent_domes:       {type: points,   xy: []}                                     # twin mushroom vent domes, left to right
+  # Artist placements for compositing. Only A09 traces the reference canopy.
+  A01_silo_center:      {type: point, xy: [0.45, 0.81]}
+  A02_lid_hinge_axis:   {type: segment, a: [0.29, 0.755], b: [0.325, 0.865]}
+  A03_collar_rim:       {type: ellipse, center: [0.45, 0.81], rx_px: 600, ry_px: 148, rot_deg: -2}
+  A04_mast_bases:       {type: points, xy: [[0.018, 0.66], [0.983, 0.684]]}
+  A05_hover_trigger:    {type: rect, xywh: [0.875, 0.85, 0.1, 0.1]}
+  A06_sabot_spawn_ring: {type: ellipse, center: [0.45, 0.81], rx_px: 204, ry_px: 52, rot_deg: -2}
+  A07_ignition_origin:  {type: point, xy: [0.45, 0.755]}
+  A08_vent_domes:       {type: points, xy: [[0.25, 0.74], [0.65, 0.733]]}
   A09_treeline:         # S01 frame 0, approximate upper canopy envelope
     type: polyline
     xy:
@@ -654,3 +657,4 @@ The project is done when **all** of the following hold:
 |---|---|---|
 | 1.0 | 2026-12-15 | Bootstrap. Contract, cue schema and QA gates established. Host baseline measured. Two items recorded against the brief: the side-monitor layout (§0.3) and the `wf-recorder` blocker (§6). |
 | 1.1 | 2026-12-15 | Give the widget a visible, derived lid-close animation at C16 after the effects clear. Move idle, overlay unmap and the focus boundary to C17. Phase 1 evidence remains unlocked. |
+| 1.2 | 2026-12-15 | Propose a screen-space preview so artists can review composition, timing and colour before the evidence lock. Preserve the separate measured gate. |
