@@ -134,8 +134,8 @@ def audit(folder):
         stats = measure(path)
         print(name, sha(path), stats)
         require(stats["true_peak_dbtp"] <= -1.0, f"{name} exceeds ceiling")
-        if submitted:
-            require(sha(path) == trial["local_sha256"], "historical trial digest mismatch")
+        if not submitted:
+            require(sha(path) == trial["local_sha256"], "locked trial digest mismatch")
 
 
 if __name__ == "__main__":
