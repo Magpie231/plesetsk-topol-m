@@ -63,6 +63,24 @@ int main(int argc, char **argv)
     CHECK(near(t.value("angle_curve", 2362 + 90), 71.15));
     CHECK(t.value("angle_curve", 2542) == 0.0);
 
+    // Pre-cue defaults (CONTRACT v1.7 D-4): opacity is 1 before commit and
+    // fades over C01; occlusion is 0 before C06, 1 from C06 to C08, then fades.
+    CHECK(t.value("opacity", -1) == 1.0 && t.value("opacity", -100000) == 1.0);
+    CHECK(t.value("opacity", 0) == 1.0 && near(t.value("opacity", 12), 0.5) && t.value("opacity", 24) == 0.0);
+    CHECK(t.value("opacity", 2542) == 0.0);
+    CHECK(t.value("occlusion", -1) == 0.0 && t.value("occlusion", 1021) == 0.0);
+    CHECK(t.value("occlusion", 1022) == 1.0 && t.value("occlusion", 1165) == 1.0 && t.value("occlusion", 1166) == 1.0);
+    CHECK(t.value("occlusion", 1166 + 19) == 0.0 && t.value("occlusion", 2542) == 0.0);
+    // Every other envelope is 0 before C00
+    for (const QString &name : t.envelopeNames())
+        if (name != "opacity") CHECK(t.value(name, -1) == 0.0);
+    // Fractional ticks agree with integer ticks and interpolate between them
+    CHECK(t.valueAt("light", 1232.0) == t.value("light", 1232));
+    CHECK(t.valueAt("gain", 24 + 9.0) == 0.5 && t.valueAt("gain", 24 + 4.5) < t.valueAt("gain", 24 + 5.0));
+    // Audio stems named by the cues
+    CHECK(t.cue("C00").audio == "a02_detent_thud" && t.cue("C01").audio.isEmpty());
+    CHECK(t.cue("C16").audio == "a03_hatch_hydraulics");
+
     // Display caps and reset, over every tick
     double shock = 0, haze = 0, bloom = 0;
     for (int k = 0; k <= t.endTick(); ++k) {
@@ -74,6 +92,7 @@ int main(int argc, char **argv)
     for (const QString &name : t.envelopeNames())
         if (name != "angle_curve")
             CHECK(t.value(name, t.cue("C16").tick) == 0.0);
+    CHECK(t.envelopeNames().size() == 12);
 
     // Tick quantisation: a late frame jumps, it never slows down
     CHECK(ptm::tickAt(0.0) == 0 && ptm::tickAt(1.0 / 120) == 1 && ptm::tickAt(21.18) == 2541);
@@ -94,7 +113,8 @@ int main(int argc, char **argv)
     if (argc > 2 && QString(argv[2]) == "--dump") {
         for (const QString &name : t.envelopeNames()) {
             std::printf("%s", qPrintable(name));
-            for (int k = 0; k <= t.endTick(); ++k) std::printf(" %.17g", t.value(name, k));
+            // From 120 ticks before C00, so the pre-cue defaults are covered.
+            for (int k = -120; k <= t.endTick(); ++k) std::printf(" %.17g", t.value(name, k));
             std::printf("\n");
         }
         return failures != 0;

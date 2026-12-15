@@ -110,6 +110,8 @@ Timeline Timeline::load(const QString &docsDir)
             last = q.tick;
             const YAML::Node p = row["params"];
             if (p["curve"]) q.curve = QString::fromStdString(p["curve"].as<std::string>());
+            if (row["audio"] && !row["audio"].IsNull())
+                q.audio = QString::fromStdString(row["audio"].as<std::string>());
             for (const auto &kv : p) {
                 const QString name = QString::fromStdString(kv.first.as<std::string>());
                 if (isKeyList(kv.second)) {
@@ -159,18 +161,28 @@ QStringList Timeline::envelopeNames() const
 
 double Timeline::value(const QString &envelope, int tick) const
 {
+    return valueAt(envelope, double(tick));
+}
+
+double Timeline::valueAt(const QString &envelope, double tick) const
+{
+    // Pre-cue defaults (CONTRACT v1.7, TIMELINE_CUES 4).
     double v = 0.0;
+    if (envelope == QLatin1String("opacity"))
+        v = 1.0;                                   // the trigger is visible until commit
+    else if (envelope == QLatin1String("occlusion") && tick >= cue(QStringLiteral("C06")).tick)
+        v = 1.0;                                   // hull base still inside the collar
     for (const Cue &q : m_cues) {
         const auto it = q.envelopes.constFind(envelope);
         if (it == q.envelopes.constEnd()) continue;
         const QList<Key> &keys = *it;
-        const int local = tick - q.tick;
+        const double local = tick - q.tick;
         if (local < keys.first().tick) break;       // later cues start later still
         if (local >= keys.last().tick) { v = keys.last().value; continue; }
         for (int i = 0; i + 1 < keys.size(); ++i) {
             const Key &a = keys[i], &b = keys[i + 1];
             if (local < a.tick || local >= b.tick) continue;
-            double x = double(local - a.tick) / double(b.tick - a.tick);
+            double x = (local - a.tick) / double(b.tick - a.tick);
             if (q.curve == "smoothstep") x = x * x * (3.0 - 2.0 * x);
             v = a.value + (b.value - a.value) * x;
             break;

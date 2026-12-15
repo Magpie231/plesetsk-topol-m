@@ -13,6 +13,7 @@ Item {
     Pipeline {
         anchors.fill: parent
         tick: seq.tick
+        impulsePx: seq.impulse
         encoding: root.encoding
         transformMode: root.transformMode
         bitDepth: root.encoding === 1 ? 10 : 8

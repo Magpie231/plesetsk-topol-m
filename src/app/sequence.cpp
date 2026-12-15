@@ -1,4 +1,12 @@
 #include "sequence.h"
+#include <ctime>
+
+qint64 Sequence::nowNs()
+{
+    timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return qint64(ts.tv_sec) * 1000000000LL + ts.tv_nsec;
+}
 
 Sequence::Sequence(const ptm::Timeline &timeline, QObject *parent)
     : QObject(parent), m_t(timeline)
@@ -29,9 +37,12 @@ bool Sequence::sideWanted() const
 void Sequence::start()
 {
     if (m_running) return;        // clicks during a running sequence are ignored
+    const qint64 click = nowNs();
+    m_t0 = m_commit ? m_commit(click) : click;
     m_running = true;
     m_tick = 0;
-    m_clock.start();
+    m_lastPoll = click;
+    m_maxGapNs = 0;
     m_timer.start();
     emit runningChanged();
     emit tickChanged();
@@ -46,9 +57,14 @@ void Sequence::setTick(int tick)
 
 void Sequence::poll()
 {
-    const int now = ptm::tickAt(m_clock.nsecsElapsed() * 1e-9, m_t.tickHz());
+    const qint64 clock = nowNs();
+    if (clock - m_lastPoll > m_maxGapNs) { m_maxGapNs = clock - m_lastPoll; m_maxGapTick = m_tick; }
+    m_lastPoll = clock;
+    // Until t = 0 (latency compensation) the sequence waits at tick 0.
+    const int now = clock < m_t0 ? 0 : ptm::tickAt(double(clock - m_t0) * 1e-9, m_t.tickHz());
     const bool wasOverlay = m_overlay, wasSide = m_side;
     if (now >= m_t.endTick()) {
+        m_lastRunNs = clock - m_t0;
         m_tick = 0;
         m_running = false;
         m_timer.stop();
