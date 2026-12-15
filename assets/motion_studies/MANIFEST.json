@@ -28,7 +28,9 @@
       ],
       "tool": "Gemini (Neon) volumetric curl-advection & Beer-Lambert/HG pyro simulator 1.0 (Python 3.14 / NumPy 2.4.6 / FFmpeg 9.1)",
       "phase": 2,
-      "seed": "0x504C4553"
+      "seed": "0x504C4553",
+      "prompt": null,
+      "prompt_note": "Deterministic Python physics simulation; no text-to-video prompt used."
     },
     {
       "id": "M02",
@@ -54,7 +56,9 @@
       "tool": "Gemini (Neon) 3D ballistic flat-plate sabot simulator 1.0 (Python 3.14 / NumPy 2.4.6 / FFmpeg 9.1)",
       "phase": 2,
       "seed": "0x544F504D",
-      "strip_count": 5
+      "strip_count": 5,
+      "prompt": null,
+      "prompt_note": "Deterministic Python physics simulation; no text-to-video prompt used."
     }
   ]
 }
