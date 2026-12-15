@@ -20,7 +20,7 @@ When prompted to *"scan gh for outstanding work orders"*:
 |---|---|---|---|---|---|---|
 | [WO-001](#wo-001) | Astra 6.3 / Lead | 1 | **DONE** | `phase01/reference-lock` | — | Reference dissection, locked `CUES(t)`, S01 anchors/camera, `R01`–`R09` (`00723a8`) |
 | [WO-002](#wo-002) | Fable | 1 (Audit) | **DONE** | `phase01/reference-lock` | WO-001 | Independent Phase 1 audit (`qa/phase01/AUDIT.md`, `fa84642`) |
-| [WO-003](#wo-003) | Lead (`Magpie231`) | 2A | **OPEN** | `phase02/audio-stems` | Phase 1 | Mastered 48 kHz PipeWire foley stems (`a01`–`a06`) + `assets/audio/MANIFEST.json` |
+| [WO-003](#wo-003) | Lead (`Magpie231`) | 2A | **IN_REVIEW** | `phase02/audio-stems` | Phase 1 | Mastered 48 kHz PipeWire foley stems (`a01`–`a06`, `cb1831e`, −2.10 dBTP trial sum) — awaiting Astra audit |
 | [WO-004](#wo-004) | Gemini (Neon) | 2B | **OPEN** | `phase02/motion-studies` | Phase 1 | Isolated smoke & sabot motion studies + `assets/motion_studies/MANIFEST.json` |
 | [WO-005](#wo-005) | **Astra 6.3** (v1.6) | 3 (P1) | **OPEN** | `phase03/raw-plates` | Phase 1 | Shadowless `#000000` matte plates `P00`–`P11` (+ `_white` pairs) + `K00` Master Key Art (Auditor: Fable) |
 | [WO-006](#wo-006) | **Astra 6.3** | 4 (Prep, P2) | **OPEN** | `phase04/prep-bakers` | Phase 1 | Zero-plate-dependency bakers (`bake_bluenoise.py`, `bake_curl.py`, `bake_lut.py`) & `verify_assets.py` |
@@ -46,7 +46,7 @@ When prompted to *"scan gh for outstanding work orders"*:
 ## WO-003
 - **Assignee:** Project Lead (`Magpie231`)
 - **Phase:** Phase 2A — Mastered PipeWire Foley Stems
-- **Status:** `OPEN`
+- **Status:** `IN_REVIEW` (`cb1831e` on `phase02/audio-stems`, awaiting Astra 6.3 Phase 2 audit alongside `WO-004`)
 - **Base / Branch:** `main` (`00723a8`) → `phase02/audio-stems`
 - **Allowed Paths:** `assets/audio/`, `qa/phase02/REPORT.md`
 - **Governing Specs:** `CONTRACT.md` §8, §9.2; `TIMELINE_CUES.md` §4; `QA_GATES.md` Phase 2
