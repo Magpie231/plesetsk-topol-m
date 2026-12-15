@@ -164,7 +164,31 @@ def cues(data, index, names):
                 f"{key} needs a source or derivation")
         if row["ref"] is not None:
             reference(row["ref"], index)
+    for i in (0, 1, 2, 16, 17):
+        require(rows[i]["derived"] is True, f"{rows[i]['id']} must be derived")
+    display_caps(rows)
     reset(rows)
+
+
+def display_caps(rows):
+    """Enforce the display effect limits on declarations and local keyframes."""
+    limits = {"shock_px": 6, "haze_px": 2, "bloom_k": 0.15}
+    for row in rows:
+        params = row["params"]
+        for name, cap in limits.items():
+            maximum = params.get(name + "_max", cap)
+            require(number(maximum) and 0 <= maximum <= cap, f"{row['id']} invalid {name} cap")
+            if name not in params:
+                continue
+            keys = params[name]
+            require(isinstance(keys, list) and len(keys) >= 2 and
+                    params.get("curve") in ("smoothstep", "linear", "hermite"),
+                    f"{row['id']} invalid {name} envelope")
+            last = -1
+            for tick, value in keys:
+                require(type(tick) is int and last < tick <= row["dur_ticks"] and
+                        number(value) and 0 <= value <= maximum, f"{row['id']} invalid {name} key")
+                last = tick
 
 
 def reset(rows):
@@ -175,7 +199,7 @@ def reset(rows):
             keys[0][0] == 0 and keys[0][1] > 0 and keys[-1] == [close["dur_ticks"], 0]
             and all(a[0] < b[0] for a, b in zip(keys, keys[1:])), "invalid close animation")
     require(close["name"] == "lid_close" and close["derived"] and close["dur_ticks"] > 0
-            and idle["name"] == "return_to_idle" and
+            and idle["name"] == "return_to_idle" and idle["dur_ticks"] == 0 and
             all(r["tick"] + r["dur_ticks"] <= close["tick"] for r in rows[14:16])
             and close["tick"] + close["dur_ticks"] == idle["tick"], "invalid reset boundary")
 
@@ -189,7 +213,7 @@ def pixels(frame):
     return ((rgb.astype(np.uint32) + 128) // 257).astype(np.uint8)
 
 
-def clipping(row):
+def polygon_mask(row):
     key = row["id"]
     points = [tuple(point) for point in row["polygon_px"]]
     require(len(set(points)) >= 3 and all(
@@ -199,7 +223,13 @@ def clipping(row):
             f"{key} zero-area polygon")
     mask = Image.new("L", SIZE)
     ImageDraw.Draw(mask).polygon(points, fill=1)
-    selected = pixels(row["frame"])[np.asarray(mask, dtype=bool)]
+    return np.asarray(mask, dtype=bool)
+
+
+def clipping(row):
+    key = row["id"]
+    mask = polygon_mask(row)
+    selected = pixels(row["frame"])[mask]
     n = int((selected.max(axis=1) >= 250).sum())
     pct = row["clipped_pct"]
     require(number(pct) and 0 <= pct <= 100 and pct == round(100*n/len(selected), 6),
@@ -219,12 +249,23 @@ def samples(rows, index):
         print(f"  {row['id']} {row['use']}: {n}/{total} clipped")
 
 
-def coverage(rows):
-    targets = {("lut_mid", 600), ("lut_mid", 750), ("lut_smoke", 800),
-               ("fold", 600), ("fold", 800)}
+def colour_coverage(rows):
+    # The lead's frame substitution is specific to these IDs and uses.
+    by_id = {r["id"]: r for r in rows}
+    for key, use in (("R02", "lut_mid"), ("R03", "fold")):
+        row = by_id.get(key, {})
+        require((row.get("use"), row.get("shot"), row.get("frame"), row.get("ts")) ==
+                (use, "S03", 614, "00:24.560"), f"{key} requires {use} at S03 frame 614")
+    targets = {("lut_mid", 750), ("lut_smoke", 800), ("fold", 800)}
     missing = targets - {(r["use"], r["frame"]) for r in rows}
-    uses = {"lut_core", "puddle", "sabot", "lid"} - {r["use"] for r in rows}
-    require(not (missing or uses), f"missing {sorted(missing)} and {sorted(uses)}")
+    uses = {"lut_core", "puddle"} - {r["use"] for r in rows}
+    require(not (missing or uses), f"missing colour targets {sorted(missing)} {sorted(uses)}")
+
+
+def coverage(rows):
+    colour_coverage(rows)
+    missing = {"sabot", "lid"} - {r["use"] for r in rows}
+    require(not missing, f"missing sample categories {sorted(missing)}")
 
 
 def evidence():
@@ -244,10 +285,11 @@ def main():
                                  all(d["locked"] is True and type(d["version"]) is int
                                      and d["version"] == 1 for d in (a, c, s)),
                                  "requires measured evidence, locked: true and version: 1 in all three blocks"),
-        "anchors": lambda: anchors(a),
+        "anchor geometry": lambda: anchors(a),
         "camera": lambda: camera(a),
-        "cues": lambda: cues(c, index, a["anchors"]),
+        "cue structure": lambda: cues(c, index, a["anchors"]),
         "polygons": lambda: samples(s["samples"], index),
+        "colour coverage": lambda: colour_coverage(s["samples"]),
         "sample coverage": lambda: coverage(s["samples"]),
         "evidence hashes": evidence,
     }

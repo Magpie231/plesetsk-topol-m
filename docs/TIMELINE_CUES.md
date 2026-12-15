@@ -1,6 +1,6 @@
 # TIMELINE_CUES — Deterministic `CUES(t)` Schema
 
-> **Status:** schema v1.2, proposed visual preview · 2026-12-15. **Values are locked in Phase 1** (owner:
+> **Status:** schema v1.3, colour references approved · 2026-12-16. **Phase 1 lock pending** (owner:
 > Astra 6.3; the lead merges). Governing rules: [`CONTRACT.md`](CONTRACT.md) §0.2, §3.6, §8.
 > The `yaml cues` block in §4 is canonical and machine-read by `src/`, `tools/` and `scripts/`.
 > Nothing may keep a hand-edited copy.
@@ -299,12 +299,12 @@ starts after both C14 and C15 finish. Its local keys run from the open pose (nom
 Phase 1 also records the reference regions consumed by later phases, so that Phase 4 and the
 Phase 10 audit sample exactly the same pixels.
 
-| Use | Reference timestamps (brief) | Recorded per sample |
+| Use | Reference timestamps (approved) | Recorded per sample |
 |---|---|---|
 | Thermal LUT: blackbody core | peak-ignition frames (from C09/C10 shots) | shot, frame index, polygon in reference pixels, clipped-pixel % |
-| Thermal LUT: sodium-orange mid-plume | **`00:24`, `00:30`** | as above |
+| Thermal LUT: sodium-orange mid-plume | **`00:24.560`, `00:30`** | as above |
 | Thermal LUT: cooling ochre-brown smoke / outer billows | **`00:32`** | as above |
-| Inner-fold incandescence vs cold outer billows (CONTRACT §3.1) | **`00:24`, `00:32`** | as above |
+| Inner-fold incandescence vs cold outer billows (CONTRACT §3.1) | **`00:24.560`, `00:32`** | as above |
 | Wet-puddle specular streak look | the shot with the best apron view during ignition | as above |
 | Sabot count and trajectories | the C07 shot(s) | per-strip track, frame by frame |
 | Lid angle curve | the C04–C05 shot | angle per frame, measured against `A02` |
@@ -312,8 +312,8 @@ Phase 10 audit sample exactly the same pixels.
 ```yaml samples
 version: 0
 locked: false
-# Frame 600 lacks a developed mid-plume and inner fold. R02 and R03 are
-# candidates from the same shot, pending review of the timestamp discrepancy.
+# CONTRACT v1.3 fixes R02 and R03 at S03 frame 614 (00:24.560).
+# This supersedes the original 00:24.000 sample request for those two regions only.
 samples:
   - {id: R01, use: lut_core, shot: S01, frame: 259, ts: "00:10.360", polygon_px: [[474,237],[703,208],[799,411],[544,488],[435,389]], clipped_pct: 100.000000}
   - {id: R02, use: lut_mid, shot: S03, frame: 614, ts: "00:24.560", polygon_px: [[728,537],[745,534],[763,562],[747,571]], clipped_pct: 0.000000}

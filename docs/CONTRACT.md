@@ -1,6 +1,6 @@
 # CONTRACT — Plesetsk Topol-M Production Bible
 
-> **Status:** Contract v1.2, proposed visual preview (Phase 1 open) · 2026-12-15
+> **Status:** Contract v1.3, approved colour references (Phase 1 open) · 2026-12-16
 > **Authority:** This file is the single source of truth for the project. Where any other file
 > (README, code comment, agent prompt, chat message) disagrees with it, this file wins.
 > **Keywords:** MUST / MUST NOT / SHOULD are used as in RFC 2119. Every MUST is enforced by a
@@ -200,7 +200,7 @@ Puddle extents are painted from the reference, not generated procedurally.
      (g ≈ +0.6) mixed with a back lobe (g ≈ −0.2), self-shadowed by marching density toward
      the emitter.
 - Required look: the fireball core lights the **inner smoke folds incandescent orange**, while
-  the outer billows stay **cold, dense ochre-grey**. Reference frames: `aLLJIVimP7M` **`00:24`**
+  the outer billows stay **cold, dense ochre-grey**. Reference frames: `aLLJIVimP7M` **`00:24.560`**
   and **`00:32`**.
 
 ### 3.2 Reference-sampled 1D HDR thermal LUT
@@ -208,7 +208,7 @@ Puddle extents are painted from the reference, not generated procedurally.
   - Domain u ∈ [0, 1], meaning thermal age: 0 = blackbody core, 1 = cooled smoke. There are
     1024 samples.
   - Bands: **blackbody core (> 3000 K, white-amber)** → **mid-plume sodium-orange**
-    (`00:24` / `00:30`) → **cooling ochre-brown smoke** (`00:32`).
+    (`00:24.560` / `00:30`) → **cooling ochre-brown smoke** (`00:32`).
   - Storage: a **16-bit linear PNG** plus a sidecar `thermal_lut.json` holding `peak_linear`
     (stored value × `peak_linear` = linear radiance), the kelvin↔u mapping, and the source
     frame list. The OpenEXR half-float master is kept for archive.
@@ -658,3 +658,4 @@ The project is done when **all** of the following hold:
 | 1.0 | 2026-12-15 | Bootstrap. Contract, cue schema and QA gates established. Host baseline measured. Two items recorded against the brief: the side-monitor layout (§0.3) and the `wf-recorder` blocker (§6). |
 | 1.1 | 2026-12-15 | Give the widget a visible, derived lid-close animation at C16 after the effects clear. Move idle, overlay unmap and the focus boundary to C17. Phase 1 evidence remains unlocked. |
 | 1.2 | 2026-12-15 | Propose a screen-space preview so artists can review composition, timing and colour before the evidence lock. Preserve the separate measured gate. |
+| 1.3 | 2026-12-16 | Lead approved the v1.1 C16 close and C17 idle boundary. Use S03 frame 614 (00:24.560) for R02 and R03 in place of frame 600 (00:24.000). The developed mid-plume and inner fold are visible at 614. The measured Phase 1 lock remains open. |

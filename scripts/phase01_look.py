@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the authored preview and optionally compare a composition-matched SDR PNG."""
+"""Grade reference colours and optionally compare a composition-matched SDR PNG."""
 import argparse
 import ctypes as ct
 from ctypes.util import find_library
@@ -78,6 +78,33 @@ def swatches(regions):
         yield region, patch, valid
 
 
+def grading_regions(frame=None):
+    """Use the canonical polygon masks at their native resolution alongside look boxes."""
+    regions = qa.block("look")["regions"]
+    samples = qa.block("samples")["samples"]
+    qa.colour_coverage(samples)
+    if frame is not None:
+        regions = [r for r in regions if r["frame"] == frame]
+    if regions or frame is None:
+        yield from swatches(regions)
+    for row in samples:
+        if row["use"] not in {"lut_mid", "lut_smoke", "fold", "puddle"}:
+            continue
+        if frame is not None and row["frame"] != frame:
+            continue
+        mask = qa.polygon_mask(row)
+        xs, ys = zip(*row["polygon_px"])
+        box = min(xs), min(ys), max(xs)+1, max(ys)+1
+        x, y, r, b = box
+        patch = reference_image(row["frame"])[y:b, x:r]
+        inside = mask[y:b, x:r]
+        valid = inside & (patch.max(axis=2) < 250)
+        qa.require(valid.any(), f"{row['id']} fully clipped")
+        if row["use"] in ("lut_mid", "lut_smoke"):
+            qa.require(np.array_equal(valid, inside), f"{row['id']} clipped LUT")
+        yield dict(row, box=box, name=row["use"]), patch, valid
+
+
 def linear(rgb, transfer):
     rgb = rgb.astype(float) / 255
     if transfer == "bt1886":
@@ -125,26 +152,27 @@ def compare(patch, valid, candidate, transfer):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preview", action="store_true", help="also check the authored preview")
     parser.add_argument("--capture", type=Path, help="flattened RGB PNG, 1280x720 or 3840x2160")
     parser.add_argument("--frame", type=int, help="source composition for --capture")
     parser.add_argument("--transfer", choices=("srgb", "bt1886"), default="srgb")
     args = parser.parse_args()
     if bool(args.capture) != (args.frame is not None):
         parser.error("--capture and --frame must be specified together")
-    design, timeline, curves = preview()
-    print(f"Preview: {len(timeline['cues'])} cues, {len(design['anchors'])} anchors, "
-          f"{len(curves)} envelopes, {len(curves['light'])-1} ticks")
-    regions = qa.block("look")["regions"]
+    if args.preview:
+        design, timeline, curves = preview()
+        print(f"Preview: {len(timeline['cues'])} cues, {len(design['anchors'])} anchors, "
+              f"{len(curves)} envelopes, {len(curves['light'])-1} ticks")
     if args.capture:
         with Image.open(args.capture) as im:
             qa.require(im.format == "PNG" and im.mode == "RGB" and
                        im.size in (qa.SIZE, (3840, 2160)), "expected a flattened SDR RGB PNG")
             scale = im.width // qa.SIZE[0]
             capture = np.array(im)
-        regions = [r for r in regions if r["frame"] == args.frame]
-        qa.require(regions, "no swatches for this frame")
     failed = []
-    for row, patch, valid in swatches(regions):
+    count = 0
+    for row, patch, valid in grading_regions(args.frame):
+        count += 1
         rgb = patch[valid]
         y = linear(rgb, "bt1886").mean(axis=0) @ [0.2126, 0.7152, 0.0722]
         result = f"{row['id']} {row['name']:<15} RGB median {np.median(rgb, axis=0)}  Y {y:.5f}"
@@ -155,8 +183,9 @@ def main():
             if error > 6:
                 failed.append(row["id"])
         print(result)
+    qa.require(count, "no grading regions for this frame")
     qa.require(not failed, f"regional colour difference exceeds 6: {failed}")
-    print("PASS preview checks" + (" and capture swatches" if args.capture else " (no capture supplied)"))
+    print(f"PASS {count} grading regions" + (" compared to capture" if args.capture else " (no capture supplied)"))
 
 
 if __name__ == "__main__":

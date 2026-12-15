@@ -48,6 +48,37 @@ class Phase01Checks(unittest.TestCase):
                             dict(polygon_px=[[0, 0], [1280, 0], [0, 2]])]:
                 self.assertRaises(ValueError, qa.clipping, dict(row, **changes))
 
+    def test_approved_colour_frames(self):
+        rows = qa.block("samples")["samples"]
+        qa.colour_coverage(rows)
+        for key in ("R02", "R03"):
+            for change in (dict(frame=600, ts="00:24.000"), dict(shot="S04"),
+                           dict(ts="00:24.000"), dict(id="R99"), dict(use="puddle")):
+                with self.subTest(key=key, change=change):
+                    changed = [dict(r, **change) if r["id"] == key else r for r in rows]
+                    with self.assertRaisesRegex(ValueError, key):
+                        qa.coverage(changed)
+
+    def test_partial_register_still_fails(self):
+        rows = [r for r in qa.block("samples")["samples"] if r["id"] in
+                {"R01", "R02", "R03", "R04", "R05", "R06", "R07"}]
+        with self.assertRaisesRegex(ValueError, "missing sample categories"):
+            qa.coverage(rows)
+
+    def test_display_caps(self):
+        for name, cap in (("shock_px", 6), ("haze_px", 2), ("bloom_k", 0.15)):
+            params = {"curve": "smoothstep", name: [[0, 0], [2, cap]]}
+            row = dict(id="test", params=params, dur_ticks=2)
+            qa.display_caps([row])
+            for key in ([2, cap+0.01], [3, 0], [2, -1], [2, True], [0, 0]):
+                params[name][-1] = key
+                with self.assertRaisesRegex(ValueError, name):
+                    qa.display_caps([row])
+            params[name][-1] = [2, cap]
+            params[name + "_max"] = cap + 1
+            with self.assertRaisesRegex(ValueError, name):
+                qa.display_caps([row])
+
     def test_tick_order(self):
         data = qa.block("cues")
         for i, row in enumerate(data["cues"]):
@@ -70,6 +101,9 @@ class Phase01Checks(unittest.TestCase):
         rows[15]["dur_ticks"] -= 1
         rows[17]["tick"] -= 1
         self.assertRaises(ValueError, qa.reset, rows)
+        rows[17]["tick"] += 1
+        rows[17]["dur_ticks"] = 1
+        self.assertRaises(ValueError, qa.reset, rows)
 
 
 class LookChecks(unittest.TestCase):
@@ -83,6 +117,16 @@ class LookChecks(unittest.TestCase):
         rows[10]["params"]["light"][0][1] = 0.5
         with self.assertRaisesRegex(ValueError, "discontinuity"):
             look.envelope(rows, "light", 1)
+
+    def test_approved_frame_uses_exact_polygons(self):
+        rgb = np.zeros((720, 1280, 3), dtype=np.uint8)
+        with patch.object(look, "reference_image", return_value=rgb):
+            regions = list(look.grading_regions(614))
+        self.assertEqual([row["id"] for row, _, _ in regions], ["R02", "R03"])
+        for row, _, valid in regions:
+            self.assertFalse(valid.all())
+            x, y, r, b = row["box"]
+            np.testing.assert_array_equal(valid, qa.polygon_mask(row)[y:b, x:r])
 
     def test_colour_distance(self):
         self.assertAlmostEqual(look.delta_e((50, 2.6772, -79.7751),

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render the Phase 1 colour review and UI layout locally, without modifying source PNGs."""
 from PIL import Image, ImageDraw, ImageFont
-from verify_phase01 import SHEET, SIZE, block, clipping, digest, pixels
+from verify_phase01 import SHEET, SIZE, block, clipping, colour_coverage, digest, pixels
 
 INK = "#f2f4f8"
 MUTED = "#afbccd"
@@ -16,6 +16,7 @@ BOLD = "DejaVuSans-Bold.ttf"
 def main():
     anchors = block("anchors")["anchors"]
     samples = block("samples")["samples"]
+    colour_coverage(samples)
     rows = (len(samples) + 2) // 2
     sheet = Image.new("RGB", (1672, 156 + rows*394), BACKGROUND)
     draw = ImageDraw.Draw(sheet)
@@ -65,7 +66,10 @@ def main():
         sheet.paste(crop.resize((180, 180), Image.Resampling.NEAREST), (x+578, y))
         label(x+578, y+195, f"{row['clipped_pct']:g}% clipped", 20, GOLD if n else CYAN, BOLD)
         label(x+578, y+229, f"{n:,} / {total:,} px", 17, MUTED)
-        note = "Exclude from fit" if n else "Same-shot option" if row["frame"] == 614 else "Review only" if row["use"] == "puddle" else "Unclipped"
+        note = {"R02": "Approved frame", "R03": "Approved frame", "R07": "Review only"}.get(
+            row["id"], "Unclipped")
+        if n:
+            note = "Exclude from fit"
         label(x+578, y+277, note, 17, GOLD if n else INK)
     SHEET.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(SHEET)
