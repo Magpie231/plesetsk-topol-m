@@ -60,7 +60,7 @@ plesetsk-topol-m/
 ├── refs/
 │   └── README.md                # Reference URLs + local fetch commands (media gitignored)
 ├── assets/
-│   ├── raw_plates/              # Gemini (Banana): shadowless #000000 matte plates + Master Key Art
+│   ├── raw_plates/              # Astra 6.3 (per v1.6): shadowless #000000 matte plates + Master Key Art
 │   ├── motion_studies/          # Gemini (Neon): smoke/sabot motion studies (binaries gitignored)
 │   ├── processed/               # Astra 6.3: 4K premultiplied RGBA, PBR, curl/6-way maps, HDR LUT
 │   └── audio/                   # Phase 2 PipeWire foley stems
@@ -80,7 +80,7 @@ and the lead merges.
 |---|---|---|---|
 | 1 | Frame-by-frame dissection of `aLLJIVimP7M`; lock `CUES(t)`, anchors, camera solve | Astra 6.3 / Lead | ☑ |
 | 2 | Mastered foley stems + Neon smoke/sabot motion studies | Lead / Gemini (Neon) | ☐ |
-| 3 | Banana `#000000` matte plates + peak-ignition Master Key Art | Gemini (Banana) | ☐ |
+| 3 | 4K-target `#000000` matte plates + peak-ignition Master Key Art | Astra 6.3 (v1.6) | ☐ |
 | 4 | 4K processing, PBR stack, curl + 6-way maps, HDR thermal LUT, `ПУСК` typography, 4-background verify | Astra 6.3 | ☐ |
 | 5 | Dormant 2.5D scene, dithered vignette, idle micro-life, native 4K still QA | Fable | ☐ |
 | 6 | Guard state machine, ~125° lid swing, mortar ejection, ballistic sabots | Fable | ☐ |

@@ -1,6 +1,6 @@
 # CONTRACT — Plesetsk Topol-M Production Bible
 
-> **Status:** Contract v1.5, Phase 1 signed off · 2026-12-16
+> **Status:** Contract v1.6, Phase 1 signed off (Phase 3 delegated to Astra 6.3) · 2026-12-16
 > **Authority:** This file is the single source of truth for the project. Where any other file
 > (README, code comment, agent prompt, chat message) disagrees with it, this file wins.
 > **Keywords:** MUST / MUST NOT / SHOULD are used as in RFC 2119. Every MUST is enforced by a
@@ -381,7 +381,7 @@ conversion. A GPU readback check of a known edge texel is part of gate G.5.
 
 | Path | Owner | Others |
 |---|---|---|
-| `assets/raw_plates/` | **Gemini (Banana)**: shadowless `#000000` matte plates and Master Key Art | read-only |
+| `assets/raw_plates/` | **Astra 6.3** (delegated from Gemini Banana per v1.6): shadowless `#000000` matte plates and Master Key Art | read-only |
 | `assets/motion_studies/` | **Gemini (Neon)**: isolated smoke/sabot motion reference clips. Binaries are gitignored; `MANIFEST.json` is tracked | read-only |
 | `assets/processed/` | **Astra 6.3**: 4K alpha-dilated premultiplied RGBA, PBR maps, curl and 6-way maps, thermal LUT, blue noise, typography composites | read-only |
 | `scripts/` | **Astra 6.3**: `process_plates.py`, `verify_assets.py`, `bake_lut.py`, `bake_sixway.py`, `bake_curl.py`, `bake_bluenoise.py` (Phase 1 scripts `scripts/*phase01*.py` co-owned with **Lead** per v1.4) | read-only |
@@ -505,7 +505,7 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
 |---|---|---|---|---|
 | 1 | Frame-by-frame dissection of `aLLJIVimP7M`; locked `TIMELINE_CUES.md`; normalised anchors and camera solve | Astra 6.3 (editorial/colour) & Lead (kinematics/camera/lock, per v1.4) | Fable | — |
 | 2 | Mastered PipeWire foley stems (guard clack, detent thud, hatch hydraulics, mortar thump, solid-motor roar + sub-bass) and Neon smoke/sabot motion studies | Lead (stems); Gemini (Neon) (studies) | Astra 6.3 | 1 |
-| 3 | Banana 4K-target shadowless `#000000` matte plates (dormant pad, open silo/lid, Topol-M hull, 4–6 curved sabot strips, flip-guard toggle states) and 1:1 peak-ignition Master Key Art | Gemini (Banana) | Astra 6.3 | 1 |
+| 3 | 4K-target shadowless `#000000` matte plates (dormant pad, open silo/lid, Topol-M hull, 5 curved sabot strips, flip-guard toggle states) and 1:1 peak-ignition Master Key Art | Astra 6.3 (delegated per v1.6) | Fable | 1 |
 | 4 | 4K Lanczos upscale, alpha-dilated premultiplied RGBA, full PBR stack (with wet/dry concrete roughness), toroidal curl-noise and 6-way smoke/light maps, 1D HDR thermal LUT from `aLLJIVimP7M`, vector `ПУСК` typography, `verify_assets.py` 4-background pass | Astra 6.3 | Fable | 2 (studies), 3 |
 | 5 | Dormant 2.5D Plesetsk silo scene, soft-feathered blue-noise-dithered borderless vignette, idle micro-life, `snap-stage.sh` native 4K still QA | Fable | Astra 6.3 | 4 |
 | 6 | Flip-up red safety-guard state machine, hydraulic blast-lid swing (~125°), mortar ejection curve, velocity-blurred ballistic sabot strips | Fable | Astra 6.3 | 5 |
@@ -671,3 +671,4 @@ The project is done when **all** of the following hold:
 | 1.3 | 2026-12-16 | Lead approved the v1.1 C16 close and C17 idle boundary. Use S03 frame 614 (00:24.560) for R02 and R03 in place of frame 600 (00:24.000). The developed mid-plume and inner fold are visible at 614. The measured Phase 1 lock remains open. |
 | 1.4 | 2026-12-16 | Phase 1 reference lock completed by Lead (transferring kinematics/camera/lock and `scripts/*phase01*.py` alignment from Astra 6.3). Locked `anchors`, `cues` (`C00`–`C17`, chained across S01 & S06, cross-checked against S03/S05 within ±1 ref frame) and `samples` (`R01`–`R09` including `lid` and `sabot`) at `version: 1`, `locked: true`. Locked S01 camera solve (`px_per_m: 162.9`, `horizon_y: 0.5625`, `vfov_deg: 52.9`, `height_m: 3.37`), measured lid stop angle `142.3°` (peak `143.5°`), ejection velocity `14.06 m/s`, and observed sabot count `5`. Aligned `QA_GATES.md` `C16`→`C17`. Submitted to Fable for independent Phase 1 audit. |
 | 1.5 | 2026-12-16 | Phase 1 signed off (Owner `480dc24`, Auditor Fable `fa84642`, Lead merge to `main`). Lead rulings on Fable audit findings: (F-1) accept `C10` distant-view photometric plateau in `S06` (`+26/+27` vs `+23/+24/+25` in `S01`/`S03`/`S05`) while mechanical onsets `C06`–`C09` agree within ±1 ref frame across all four views; (F-2) lock compositing split between collar/lid (`A01`/`A03`, `x=0.4500/0.4484`) and launch axis (`A06`/`A07`, `x=0.4555`); (F-3) note `C14` smoke-to-zero decay endpoint at `S06 f1562` is authored; (F-4/F-5/F-6) record `A04` right mast as authored, `vfov_deg ±5°` / `horizon_y ±0.01` tolerances, `S06` `C07`/`C08` = `1334`/`1338`, and align `QA_GATES.md` lock wording. Unblocks Phases 2 and 3 in parallel. |
+| 1.6 | 2026-12-16 | Reassign Phase 3 (`assets/raw_plates/`, `WO-005`) from Gemini (Banana) to **Astra 6.3** due to Banana usage limit; reassign Phase 3 independent Auditor to **Fable** to preserve Owner ≠ Auditor separation. All Phase 3 quality gates (≥ 2048 px, pure `#000000` mattes, aligned `_white` pairs for `P07_{1..5}`, `P09`, `P10`, zero text Ban #5, zero baked lighting/fire in P-plates Ban #2) remain unchanged. |

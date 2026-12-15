@@ -1,6 +1,6 @@
 # WORK_ORDERS — Lead Dispatch Board
 
-> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.5
+> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.6
 > **Authority:** This file is the canonical work-order queue on `main`. Only the Lead edits this file and flips statuses (`OPEN` → `IN_REVIEW` → `DONE`).
 
 ## How Agents Scan for Work Orders
@@ -22,8 +22,8 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-002](#wo-002) | Fable | 1 (Audit) | **DONE** | `phase01/reference-lock` | WO-001 | Independent Phase 1 audit (`qa/phase01/AUDIT.md`, `fa84642`) |
 | [WO-003](#wo-003) | Lead (`Magpie231`) | 2A | **OPEN** | `phase02/audio-stems` | Phase 1 | Mastered 48 kHz PipeWire foley stems (`a01`–`a06`) + `assets/audio/MANIFEST.json` |
 | [WO-004](#wo-004) | Gemini (Neon) | 2B | **OPEN** | `phase02/motion-studies` | Phase 1 | Isolated smoke & sabot motion studies + `assets/motion_studies/MANIFEST.json` |
-| [WO-005](#wo-005) | Gemini (Banana) | 3 | **OPEN** | `phase03/raw-plates` | Phase 1 | Shadowless `#000000` matte plates `P00`–`P11` (+ `_white` pairs) + `K00` Master Key Art |
-| [WO-006](#wo-006) | Astra 6.3 | 4 (Prep) | **OPEN** | `phase04/prep-bakers` | Phase 1 | Zero-plate-dependency bakers (`bake_bluenoise.py`, `bake_curl.py`, `bake_lut.py`) & `verify_assets.py` |
+| [WO-005](#wo-005) | **Astra 6.3** (v1.6) | 3 (P1) | **OPEN** | `phase03/raw-plates` | Phase 1 | Shadowless `#000000` matte plates `P00`–`P11` (+ `_white` pairs) + `K00` Master Key Art (Auditor: Fable) |
+| [WO-006](#wo-006) | **Astra 6.3** | 4 (Prep, P2) | **OPEN** | `phase04/prep-bakers` | Phase 1 | Zero-plate-dependency bakers (`bake_bluenoise.py`, `bake_curl.py`, `bake_lut.py`) & `verify_assets.py` |
 | [WO-007](#wo-007) | Fable | 5 (Prep) | **OPEN** | `phase05/wayland-scaffold` | Phase 1 | Qt6/LayerShellQt/HDR scaffold, `CUES(t)` parser, `tools/snap-stage.sh`, KWin Phase 10 capture spike |
 
 ---
@@ -95,44 +95,50 @@ Push `phase02/motion-studies` with `MANIFEST.json` and local sha256 verification
 ---
 
 ## WO-005
-- **Assignee:** Gemini (Banana)
+- **Assignee:** **Astra 6.3** *(delegated from Gemini Banana under CONTRACT v1.6 due to Banana usage limit; **Priority 1** ahead of `WO-006`)*
+- **Auditor:** **Fable** *(per CONTRACT v1.6 Owner ≠ Auditor rule)*
 - **Phase:** Phase 3 — Raw Shadowless `#000000` Matte Plates & Master Key Art
 - **Status:** `OPEN`
-- **Base / Branch:** `main` (`00723a8`) → `phase03/raw-plates`
+- **Base / Branch:** `main` → `phase03/raw-plates`
 - **Allowed Paths:** `assets/raw_plates/`, `qa/phase03/REPORT.md`
 - **Governing Specs:** `CONTRACT.md` §4.3, §4.4, §4.5, §5.3 (v1.5), §5.4 (Ban #2 & #5), §9.1–§9.2; `QA_GATES.md` Phase 3
 
+### Production Note (Astra 6.3)
+- Use photorealistic image generation / VFX matte-painting plate synthesis (record exact model/tool version and prompt in `assets/raw_plates/MANIFEST.json`).
+- Never copy or upscale raw frames from `refs/` (`aLLJIVimP7M`) as a shortcut (Ban #6), and never draw 3D architecture procedurally in GLSL (Ban #1).
+- If any plate cannot be generated cleanly by your active backend, stop and report the exact blocker in `qa/phase03/REPORT.md` rather than substituting low-res or Ban-violating placeholders.
+
 ### Hard Rules (Auto-fail if violated)
-- **Long edge ≥ 2048 px** for every plate (prefer 4K 16:9 where supported so upscale factor ≤ 2.0).
+- **Long edge ≥ 2048 px** for every plate (prefer native 4K 16:9 where supported so Phase 4 upscale factor ≤ 2.0).
 - **Pure `#000000` matte background** on every isolated plate (`RGB (0,0,0)` outside a 4 px margin of the subject): zero shadow, zero contact shadow, zero reflection, zero specular hot spot, zero lens flare, zero glow, zero vignette.
 - **Zero baked fire/smoke/lighting** in `P00`–`P11` (flat overcast diffuse only, Ban #2). **Only `K00`** shows peak ignition, fire, smoke, and reflections.
-- **Zero text or glyph-like marks anywhere** (Ban #5 — no Cyrillic, no Latin, no stencil numbers; Astra composites `ПУСК` and stencils in Phase 4).
-- **Pixel-aligned `_white` (`#FFFFFF`) companions** required for near-black/translucent subjects: `P07_sabot_1..5_white`, `P09_guard_closed_white`, `P10_guard_open_white` (same edit pass, background-only swap, alignment ≤ 1 px).
-- **Camera & framing lock (`P01`/`P02`/`K00`):** match `S01` (`horizon_y = 0.5625` ±0.5%, `vfov = 52.9°`, `A01` silo center `[0.45, 0.8167]`, `A02` left hinge `[0.2797, 0.7778]`→`[0.3078, 0.8639]`, `A03` collar ellipse, `A08` twin green vent domes, `A09` autumn birch/pine canopy, `A04` red-and-white lattice lightning masts). Match `L01`–`L05` overcast Plesetsk colours.
+- **Zero text or glyph-like marks anywhere** (Ban #5 — no Cyrillic, no Latin, no stencil numbers; Astra composites vector `ПУСК` and stencils in Phase 4).
+- **Pixel-aligned `_white` (`#FFFFFF`) companions** required for near-black/translucent subjects: `P07_sabot_1..5_white`, `P09_guard_closed_white`, `P10_guard_open_white` (same subject pass with background-only swap, alignment ≤ 1 px).
+- **Camera & framing lock (`P01`/`P02`/`K00`):** match `S01` (`horizon_y = 0.5625` ±0.5%, `vfov = 52.9°`, `A01` pad center `[0.45, 0.8167]`, `A02` left hinge `[0.2797, 0.7778]`→`[0.3078, 0.8639]`, `A03` collar ellipse, `A08` twin green vent domes, `A09` autumn birch/pine canopy, `A04` red-and-white lattice lightning masts). Match `L01`–`L05` overcast Plesetsk colours.
 
 ### Deliverable Checklist (`assets/raw_plates/`)
-- `P00_sky` — Full-frame overcast Plesetsk sky, smooth subtle cool gradient (`L01` `[197,196,203]` → `L02` `[175,173,180]`), zero sun/flares.
-- `P01_pad_dormant` — Full-frame wet overcast concrete apron, autumn birch/pine treeline (`A09`), twin green mushroom vent domes (`A08`), lattice masts (`A04`), **closed** olive-green radial blast lid on collar (`A03`), sky region pure `#000000` (QA match target for idle composite).
-- `P02_pad_open` — Pixel-aligned twin of `P01_pad_dormant` with **silo open and NO lid**, dark recessed olive-green steel collar & inner canister interior visible, sky region `#000000` (live base plate).
-- `P03_lid_closed` — Isolated circular olive-green armored blast lid, top face, closed perspective matching `A03`, flat diffuse, `#000000` matte.
-- `P04_lid_open125` — Isolated blast lid at its measured open pose (`142.3°`, underside and hydraulic rib structure visible), flat diffuse, `#000000` matte.
-- `P05_lid_edge` — Isolated armored blast lid edge-on thickness strip (~90° transition pose), flat diffuse, `#000000` matte.
-- `P06_hull` — Isolated full-length RT-2PM2 Topol-M composite/matte-black cylindrical hull with subtle interstage taper (matching `1.86 m` diameter / `22.7 m` length proportions, zero markings/text), `#000000` matte.
-- `P07_sabot_1` .. `P07_sabot_5` **+ `P07_sabot_1_white` .. `P07_sabot_5_white`** — **5** distinct curved black sabot/seal strips matching Phase 1 locked count `5`, flat diffuse, pixel-aligned `#000000` and `#FFFFFF` pairs.
+- `P00_sky` — Full-frame overcast northern sky, smooth subtle cool gradient (`L01` `[197,196,203]` → `L02` `[175,173,180]`), zero sun/flares.
+- `P01_pad_dormant` — Full-frame wet overcast concrete launch pad apron, autumn birch/pine treeline (`A09`), twin green mushroom vent domes (`A08`), lattice lightning masts (`A04`), **closed** olive-green radial circular blast hatch on collar (`A03`), sky region pure `#000000` (QA match target for idle composite).
+- `P02_pad_open` — Pixel-aligned twin of `P01_pad_dormant` with **hatch open and NO lid**, dark recessed olive-green steel collar & inner shaft interior visible, sky region `#000000` (live base plate).
+- `P03_lid_closed` — Isolated circular olive-green armored blast hatch, top face, closed perspective matching `A03`, flat diffuse, `#000000` matte.
+- `P04_lid_open125` — Isolated circular blast hatch at its measured open pose (`142.3°`, underside and hydraulic rib structure visible), flat diffuse, `#000000` matte.
+- `P05_lid_edge` — Isolated armored blast hatch edge-on thickness strip (~90° transition pose), flat diffuse, `#000000` matte.
+- `P06_hull` — Isolated full-length matte-black composite vertical rocket fuselage with subtle upper-stage taper (matching `1.86 m` diameter / `22.7 m` length proportions, blank surface with zero markings/text), `#000000` matte.
+- `P07_sabot_1` .. `P07_sabot_5` **+ `P07_sabot_1_white` .. `P07_sabot_5_white`** — **5** distinct curved black composite fairing/seal strips matching Phase 1 locked count `5`, flat diffuse, pixel-aligned `#000000` and `#FFFFFF` pairs.
 - `P08_toggle_housing` — Brushed-steel Russian industrial toggle switch housing, switch OFF, no guard, blank nameplate (zero text), `#000000` matte.
 - `P09_guard_closed` **+ `P09_guard_closed_white`** — Glossy translucent red acrylic flip safety guard, closed pose, pixel-aligned `#000000` and `#FFFFFF` pair.
 - `P10_guard_open` **+ `P10_guard_open_white`** — Glossy translucent red acrylic flip safety guard, flipped-open pose, pixel-aligned `#000000` and `#FFFFFF` pair.
 - `P11_switch_thrown` — Isolated metal toggle switch lever in the thrown/armed position (blank, zero text), `#000000` matte.
-- `K00_master_key_art` — Full-frame 1:1 peak-ignition look target matching `S01` framing, wet-puddle amber specular streaks (`L06`), collar fireball (`R01`), incandescent inner smoke folds (`R03`/`L07`), cold ochre-grey outer billows (`R05`/`L08`), and 5 flying sabot silhouettes. Marked `role: look_target_only` (never loaded at runtime).
+- `K00_master_key_art` — Full-frame 1:1 peak-ignition VFX look target matching `S01` framing, wet-puddle amber specular streaks (`L06`), collar fireball (`R01`), incandescent inner smoke folds (`R03`/`L07`), cold ochre-grey outer billows (`R05`/`L08`), and 5 flying curved strip silhouettes. Marked `role: look_target_only` (never loaded at runtime).
 - `assets/raw_plates/MANIFEST.json` with `sha256`, dimensions, bit depth, `transfer`, `alpha`, `blend`, model/version, and exact prompt for every file.
 
 ### Handoff
-Commit and push `phase03/raw-plates` with `qa/phase03/REPORT.md` for Astra 6.3's Phase 3 audit.
+Commit and push `phase03/raw-plates` with `qa/phase03/REPORT.md` for **Fable's** independent Phase 3 audit.
 
 ---
 
 ## WO-006
-- **Assignee:** Astra 6.3
+- **Assignee:** Astra 6.3 *(**Priority 2**, after `WO-005` or in parallel on its own branch)*
 - **Phase:** Phase 4 Preparation (Zero-Plate-Dependency Bakers, Thermal LUT & Verification Suite)
 - **Status:** `OPEN`
 - **Base / Branch:** `main` (`00723a8`) → `phase04/prep-bakers`

@@ -1,6 +1,6 @@
 # QA_GATES — Pass/Fail Sign-off, Phases 1–10
 
-> **Status:** v1.5, Phase 1 signed off · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
+> **Status:** v1.6, Phase 1 signed off (Phase 3 delegated to Astra 6.3) · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
 > Owners, auditors and dependencies are listed in CONTRACT §6.
 
 ## How a gate works
@@ -102,9 +102,9 @@ study that is a re-cut of `aLLJIVimP7M` rather than an isolated study.
 
 ---
 
-## Phase 3: Banana raw plates and Master Key Art
+## Phase 3: Raw matte plates and Master Key Art
 
-**Owner** Gemini (Banana) · **Auditor** Astra 6.3 · **Depends on** 1
+**Owner** Astra 6.3 (delegated per CONTRACT v1.6) · **Auditor** Fable · **Depends on** 1
 
 Pass:
 - [ ] Plates P00–P11 and K00 (CONTRACT §9.1) are delivered with a manifest. The model/version
