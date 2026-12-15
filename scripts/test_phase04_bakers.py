@@ -156,6 +156,9 @@ class Verification(TemporaryFiles):
         a = inputs.silhouette(black)
         b = inputs.silhouette(white, True)
         inputs.check_pair(a, np.roll(b, 1, 0))
+        inputs.check_pair(a, b, exact=True)
+        with self.assertRaisesRegex(ValueError, "match exactly"):
+            inputs.check_pair(a, np.roll(b, 1, 0), exact=True)
         with self.assertRaisesRegex(ValueError, "1 px"):
             inputs.check_pair(a, np.roll(b, 2, 1))
         black[0, 0, 0] = 1
@@ -168,6 +171,9 @@ class Verification(TemporaryFiles):
         for name in sorted(inputs.PLATES):
             image = np.zeros((32, 2048, 3), np.uint8)
             image[10:22, 50:2000] = 76
+            if name.startswith("P06_"):
+                image = np.zeros((3840, 2160, 3), np.uint8)
+                image[71:-71, 928:1231] = 36
             if name.endswith("_white"):
                 image = 255-image
             save_png(self.out/(name+".png"), image)
@@ -181,9 +187,16 @@ class Verification(TemporaryFiles):
                 entry["role"] = "look_target_only"
         save_json(path, doc)
         self.check(True, 3)
-        doc["assets"].pop()
+        self.assertEqual(len(inputs.PAIRS), 8)
+        self.assertEqual(len(inputs.PLATES), 25)
+        doc["assets"] = [e for e in doc["assets"] if e["id"] != "P06_hull_white"]
         save_json(path, doc)
         self.check(False, 3)
+
+    def test_portrait_orientation(self):
+        e = dict(model="fixture", version="1", prompt="fixture", alpha="none", upscale_factor=1.)
+        with self.assertRaisesRegex(ValueError, "portrait"):
+            inputs.check_plate("P06_hull", np.zeros((32, 3840, 3), np.uint8), e, self.out)
 
     def test_audio_limits(self):
         entry = dict(id="a01", width=0, height=0, alpha="none", blend="n/a", transfer="linear",

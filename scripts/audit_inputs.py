@@ -62,10 +62,10 @@ def trial_sum(root, info, override):
     return check_audio(path, info, trial=True)
 
 
-PAIRS = {f"P07_sabot_{i}" for i in range(1, 6)} | {"P09_guard_closed", "P10_guard_open"}
+PAIRS = {f"P07_sabot_{i}" for i in range(1, 6)} | {"P06_hull", "P09_guard_closed", "P10_guard_open"}
 PLATES = PAIRS | {s+"_white" for s in PAIRS} | {
     "P00_sky", "P01_pad_dormant", "P02_pad_open", "P03_lid_closed", "P04_lid_open125",
-    "P05_lid_edge", "P06_hull", "P08_toggle_housing", "P11_switch_thrown", "K00_master_key_art"}
+    "P05_lid_edge", "P08_toggle_housing", "P11_switch_thrown", "K00_master_key_art"}
 
 
 def silhouette(rgb, white=False, mask=None):
@@ -91,8 +91,11 @@ def silhouette(rgb, white=False, mask=None):
     return subject
 
 
-def check_pair(black, white):
+def check_pair(black, white, *, exact=False):
     require(black.shape == white.shape, "pair size mismatch")
+    if exact:
+        require(np.array_equal(black, white), "companion must match exactly")
+        return
     # Compare filled outer contours, ignoring interior colour or transparency.
     def filled(a):
         contours, _ = cv2.findContours(a, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -111,6 +114,9 @@ def check_plate(name, image, entry, root):
         require(isinstance(entry[key], str) and entry[key].strip(), f"missing {key}")
     require(entry.get("model_version") or entry.get("version") or
             re.search(r"\d", entry["model"]), "missing model version")
+    if name.removesuffix("_white") == "P06_hull":
+        require(image.shape[:2] == (3840, 2160), "P06 must be a 2160x3840 portrait")
+        require(entry.get("upscale_factor") == 1., "P06 must be native scale")
     if name == "K00_master_key_art":
         require(entry["role"] == "look_target_only", "key art is reference only")
     elif name in {"P01_pad_dormant", "P02_pad_open"}:
