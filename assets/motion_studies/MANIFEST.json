@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "phase": 2,
+  "owner": "Gemini (Neon)",
+  "contract_version": "1.6",
+  "note": "Video binaries are gitignored per CONTRACT \u00a75.2; verified locally by sha256.",
+  "assets": [
+    {
+      "id": "M01",
+      "file": "M01_smoke_folds.mp4",
+      "sha256": "cbb8ec755ee8a42704d090d84479b7f796f6a7d84f1b7c8c32c0cc60ba13b66a",
+      "width": 1920,
+      "height": 1080,
+      "bit_depth": 8,
+      "fps": 60,
+      "duration_s": 4.0,
+      "num_frames": 240,
+      "codec": "h264_yuv420p",
+      "transfer": "srgb",
+      "alpha": "none",
+      "blend": "n/a",
+      "role": "Isolated volumetric pyro smoke study: incandescent inner folds vs cold ochre-grey outer billows (self-shadowed curl advection, #000000 matte, zero text/UI)",
+      "source": "aLLJIVimP7M@00:24.560,00:30.000,00:32.000",
+      "reference_timestamps": [
+        "00:24.560 (S03 f0614)",
+        "00:30.000 (S04 f0750)",
+        "00:32.000 (S04 f0800)"
+      ],
+      "tool": "Gemini (Neon) volumetric curl-advection & Beer-Lambert/HG pyro simulator 1.0 (Python 3.14 / NumPy 2.4.6 / FFmpeg 9.1)",
+      "phase": 2,
+      "seed": "0x504C4553",
+      "prompt": null,
+      "prompt_note": "Deterministic Python physics simulation; no text-to-video prompt used."
+    },
+    {
+      "id": "M02",
+      "file": "M02_sabot_tumbling.mp4",
+      "sha256": "26fac5a4b7faf56a8b4a38d36e3a09680b00e7e3ce4cc5553fbf4252b7e2e436",
+      "width": 1920,
+      "height": 1080,
+      "bit_depth": 8,
+      "fps": 60,
+      "duration_s": 2.5,
+      "num_frames": 150,
+      "codec": "h264_yuv420p",
+      "transfer": "srgb",
+      "alpha": "none",
+      "blend": "n/a",
+      "role": "Isolated 5 curved black sabot strips on 3D ballistic arcs with quadratic flat-plate drag, 3-axis tumble spin, 180-deg shutter motion blur, and live fireball rim lighting (overcast sky, zero text/UI)",
+      "source": "aLLJIVimP7M@00:24.000-00:24.960",
+      "reference_timestamps": [
+        "00:24.000 (S03 f0600)",
+        "00:24.560 (S03 f0614)",
+        "00:24.960 (S03 f0624)"
+      ],
+      "tool": "Gemini (Neon) 3D ballistic flat-plate sabot simulator 1.0 (Python 3.14 / NumPy 2.4.6 / FFmpeg 9.1)",
+      "phase": 2,
+      "seed": "0x544F504D",
+      "strip_count": 5,
+      "prompt": null,
+      "prompt_note": "Deterministic Python physics simulation; no text-to-video prompt used."
+    }
+  ]
+}
