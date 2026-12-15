@@ -144,11 +144,14 @@ PASS video size: 3840,2160
 PASS audio rate and channels: 48000,2
 PASS decoder errors, video: 0
 PASS decoder errors, audio: 0
-PASS decoded frames = captured frames: 1173
-PASS encoded frames = captured frames: 1173
-INFO frames 1173 in 10.25 s = 114.34 fps; interval median 8.333 ms, max 25.001 ms
-INFO intervals over 12.5 ms: 55 (4.69 %)
-INFO …/c.mkv  97 MB  sha256 d8e9fa69…e9e31342
+PASS decoded frames = captured frames: 1054
+PASS encoded frames = captured frames: 1054
+PASS frames whose lost timestamp was restored: 20
+INFO timestamps restored after h265parse: 20, of which approximate: 20
+INFO stream: video/x-raw(memory:DMABuf), drm-format=(string)AR24:0x0200000028a01f04, format=(str…
+INFO frames 1054 in 9.842 s = 106.99 fps; interval median 8.334 ms, max 49.999 ms
+INFO intervals over 12.5 ms: 133 (12.63 %)
+INFO …/c.mkv  85 MB  sha256 85fc207c…aab4eea8
 PASS qa-capture
 ```
 
