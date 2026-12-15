@@ -1,6 +1,6 @@
 # QA_GATES — Pass/Fail Sign-off, Phases 1–10
 
-> **Status:** v1.0, bootstrap · 2026-12-15. Governing document: [`CONTRACT.md`](CONTRACT.md).
+> **Status:** v1.4, aligned to C17 reset boundary · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
 > Owners, auditors and dependencies are listed in CONTRACT §6.
 
 ## How a gate works
@@ -31,7 +31,7 @@
 | **G.5** | Precision, premultiply & sharpness | GPU readback of: (a) a known edge texel of a premultiplied sprite, (b) 3 thermal-LUT entries, (c) one 16-bit gradient asset. Upscale factors read from the manifest. | (a) equals the file value ±1 LSB, so no re-premultiply. (b) relative error ≤ 1e-3. (c) ≥ 16-bit effective precision on GPU. Every upscale factor ≤ 2.0, or an amendment approves it. |
 | **G.6** | Native resolution & frame time | `tools/snap-stage.sh` asserts; `QSG_RENDER_TIMING=1 QSG_RHI_PROFILE=1` logs; `gpu_busy_percent` at 10 Hz × 60 s. | Mode `3840x2160@120`, scale 1, 3840×2160 buffer and offline frame. Peak per-surface CPU and GPU frame time **≤ 8.33 ms**. Idle GPU increase **< 2 %**. |
 | **G.7** | HDR headroom & bloom energy | Readback of the linear FP16 buffers before tone mapping at C10. | Ignition core > 1.0 and wet-puddle streak peak > 1.0 linear. Σ luminance after bloom / before bloom within **[0.98, 1.02]**. Fog keeps ≥ 85 % of mast/treeline edge contrast. |
-| **G.8** | Focus & click-through | A text editor has focus. A script types a 200-character string at 20 cps and clicks 10 points under the overlay during C00 → C16. | 200/200 characters received, 10/10 clicks received, focus unchanged at C16. |
+| **G.8** | Focus & click-through | A text editor has focus. A script types a 200-character string at 20 cps and clicks 10 points under the overlay during C00 → C17. | 200/200 characters received, 10/10 clicks received, focus unchanged at C17. |
 | **G.9** | Ban List scan | `src/` has no path reference to `refs/`, `assets/motion_studies/` or `K00`, and no video-decoder linkage. GLSL review for procedural architecture, Blinn-Phong, literal fire RGB, un-bloomed point lights. `raw_plates/` review for baked lighting/fire/text. | 0 hits. 0 review findings. |
 | **G.10** | A/V sync | Onset of each audio cue vs its visual cue in a capture, corrected for the PipeWire-reported device latency. One acoustic check through a physical loopback (DAC out → AIR 192\|4 in). | Every audio cue within **±1 tick (±8.33 ms)** of its visual cue. Capture-derived and acoustic results agree within ±1 tick. |
 
@@ -39,21 +39,21 @@
 
 ## Phase 1: Reference dissection, `CUES(t)` and anchors
 
-**Owner** Astra 6.3 (the lead merges `docs/`) · **Auditor** Fable · **Depends on** none
+**Owner** Astra 6.3 (editorial/colour) & Lead (kinematics/camera/lock, per CONTRACT v1.4) · **Auditor** Fable · **Depends on** none
 
 Pass:
 - [ ] The local reference is fetched per `refs/README.md`. Its fps (expected 25), frame count
       and sha256 are recorded.
 - [ ] The shot table covers every frame of `aLLJIVimP7M`, with each cut at frame accuracy.
-- [ ] Every cue C00–C16 has `tick`, `ref` (or `derived: true` with a written derivation),
+- [ ] Every cue C00–C17 has `tick`, `ref` (or `derived: true` with a written derivation),
       `tol_ticks` and `params` filled. Ticks are non-decreasing.
 - [ ] Each duration is measured inside one continuous shot. Overlapping shots agree within
       ±1 frame.
 - [ ] The lid angle curve (C04 → C05) is measured per frame and its stop angle reported
       (nominal ~125°).
 - [ ] The sabot count and per-strip tracks (C07) are recorded.
-- [ ] `samples` (TIMELINE_CUES §5) are filled, including `00:24`, `00:30` and `00:32`, with
-      polygons and clipped-pixel %.
+- [ ] `samples` (TIMELINE_CUES §5) are filled, including `00:24.560` (approved per v1.3), `00:30`
+      and `00:32`, with polygons and clipped-pixel %.
 - [ ] Anchors A01–A09, `px_per_m` and the camera solve are filled in CONTRACT §5.3. The
       `px_per_m` derivation is shown.
 - [ ] An anchor overlay contact sheet (anchors drawn on reference stills) is in
@@ -277,7 +277,7 @@ un-bloomed point light; banding in the smoke.
 
 Pass:
 - [ ] The overlay matches CONTRACT §7.1: overlay layer, DP-1, full output, empty input region,
-      keyboard `none`, mapped only C00 → C16. Its mapping is pixel-identical to the widget's
+      keyboard `none`, mapped only C00 → C17. Its mapping is pixel-identical to the widget's
       (an offset test pattern shows 0 px error).
 - [ ] The layer split is respected: the hull, sabots, fireball, smoke, bloom and spill are
       drawn only on the overlay. A per-surface debug capture shows no double draw.
@@ -289,12 +289,12 @@ Pass:
       right edge of HDMI-A-1 and the left edge of DP-2), active C09 → C12, synced within ±1
       refresh of that output, dithered, with ≤ 3 flashes in any 1 s window.
 - [ ] **G.8 passes** (focus and click-through). **G.6 passes** with all four surfaces mapped.
-- [ ] After C16 every transient surface is unmapped and the idle budget is restored
+- [ ] After C17 every transient surface is unmapped and the idle budget is restored
       (G.6 idle).
 - [ ] No ScreenCast or portal capture is used anywhere.
 
 Auto-fail: any focus change or lost input event; hardcoded monitor side or orientation;
-overlay left mapped after C16.
+overlay left mapped after C17.
 
 | Role | Name | Date | Commit |
 |---|---|---|---|
@@ -338,7 +338,7 @@ Precondition: the capture backend has been decided by amendment (CONTRACT §6 bl
 
 Pass:
 - [ ] `tools/qa-capture.sh` records DP-1 at native **3840×2160, 120 fps**, with audio, for a
-      full C00 → C16 sequence, captured after a fresh login (first-launch hitch check). The
+      full C00 → C17 sequence, captured after a fresh login (first-launch hitch check). The
       container reports 3840×2160 and 120 fps, and the sha256 is recorded.
 - [ ] **Zero dropped frames**: frame-timestamp analysis of the capture shows no interval
       > 1.5 × 8.33 ms, cross-checked against the `QSG_RENDER_TIMING` log for the same run.

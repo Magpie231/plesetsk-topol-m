@@ -39,15 +39,15 @@ def envelope(rows, name, limit):
 def preview():
     design, timeline = qa.block("anchors"), qa.block("cues")
     qa.anchors(design)
-    qa.require(design["preview"]["projection"] == "screen" and
-               qa.pair(design["preview"]["principal_point"]) and
-               0 <= design["preview"]["horizon_y"] <= 1, "invalid framing")
-    qa.cues(timeline, {}, design["anchors"])
+    framing = design.get("preview") or design.get("camera") or {}
+    qa.require(qa.pair(framing.get("principal_point")) and
+               qa.number(framing.get("horizon_y")) and 0 <= framing["horizon_y"] <= 1, "invalid framing")
+    shot_index = {row["id"]: (row["first_frame"], row["last_frame"]) for row in timeline["shots"]}
+    qa.cues(timeline, shot_index, design["anchors"])
     rows = timeline["cues"]
-    qa.require(timeline["basis"] == "artistic_preview" and
-               all(r["derived"] and r["ref"] is None and
-                   r["tick"] + r["dur_ticks"] <= rows[-1]["tick"] for r in rows),
-               "preview must use authored cues inside the widget loop")
+    qa.require(timeline.get("basis") in ("artistic_preview", "measured_lock") and
+               all(r["tick"] + r["dur_ticks"] <= rows[-1]["tick"] for r in rows),
+               "timeline cues must fit inside the widget loop")
     sprites = rows[7]["params"]
     delays = sprites["stagger_ticks"]
     qa.require(len(delays) == sprites["count"] and min(delays) == 0 and

@@ -20,8 +20,9 @@ def main():
         draw.text((x, y), s, fill=ink, anchor=anchor,
                   font=ImageFont.truetype(BOLD if bold else FONT, size))
 
+    locked = design.get("locked") is True
     text(48, 40, "Composition and light", 42, bold=True)
-    text(1552, 51, "PHASE 01    /    ART DIRECTION", 21, GOLD, True, "rt")
+    text(1552, 51, "PHASE 01    /    REFERENCE LOCK" if locked else "PHASE 01    /    ART DIRECTION", 21, CYAN if locked else GOLD, True, "rt")
     text(48, 110, "01    /    Canvas layout     •     3840 × 2160", 22, CYAN, True)
     text(1050, 110, "02    /    Reference colour", 22, CYAN, True)
     left, top, w, h = 48, 160, 960, 540
@@ -37,9 +38,9 @@ def main():
         line([i/16, 0], [i/16, 1], "#30404c")
     for i in range(1, 9):
         line([0, i/9], [1, i/9], "#30404c")
-    horizon = design["preview"]["horizon_y"]
+    horizon = (design.get("camera") or design.get("preview"))["horizon_y"]
     line([0, horizon], [1, horizon], "#738491")
-    text(left+20, top+20, "Screen space    /    Proposed placements", 18, MUTED)
+    text(left+20, top+20, "Scene space S    /    Locked S01 anchors & camera" if locked else "Screen space    /    Proposed placements", 18, MUTED)
     text(left+20, top+63, "A01   Centre        A02   Pivot        A03   Rim        A04   Frame edges        A05   Hover area", 17)
     text(left+20, top+101, "A06   Sprite ring        A07   Light        A08   Background pair        A09   Canopy", 17)
     offsets = [(0, 59), (-39, 6), (47, 8), (0, -24), (0, 0),
@@ -101,7 +102,7 @@ def main():
         draw.line(paths, GOLD if key in ("light", "bloom_k") else CYAN, 3)
     for j in range(end//rate+1):
         text(184+1360*j*rate/end, 1133, str(j), 16, MUTED, anchor="mt")
-    text(48, 1174, "Colours are display RGB medians. The layout and timing are authored for the widget.", 17, MUTED)
+    text(48, 1174, "Colours are display RGB medians. Layout and timeline are locked to S01/S06 measurements (CONTRACT v1.4)." if locked else "Colours are display RGB medians. The layout and timing are authored for the widget.", 17, MUTED)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(OUTPUT)
     print(digest(OUTPUT), OUTPUT)

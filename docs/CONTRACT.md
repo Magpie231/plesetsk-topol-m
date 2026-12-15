@@ -1,6 +1,6 @@
 # CONTRACT — Plesetsk Topol-M Production Bible
 
-> **Status:** Contract v1.3, approved colour references (Phase 1 open) · 2026-12-16
+> **Status:** Contract v1.4, Phase 1 reference lock (pending Fable audit) · 2026-12-16
 > **Authority:** This file is the single source of truth for the project. Where any other file
 > (README, code comment, agent prompt, chat message) disagrees with it, this file wins.
 > **Keywords:** MUST / MUST NOT / SHOULD are used as in RFC 2119. Every MUST is enforced by a
@@ -384,7 +384,7 @@ conversion. A GPU readback check of a known edge texel is part of gate G.5.
 | `assets/raw_plates/` | **Gemini (Banana)**: shadowless `#000000` matte plates and Master Key Art | read-only |
 | `assets/motion_studies/` | **Gemini (Neon)**: isolated smoke/sabot motion reference clips. Binaries are gitignored; `MANIFEST.json` is tracked | read-only |
 | `assets/processed/` | **Astra 6.3**: 4K alpha-dilated premultiplied RGBA, PBR maps, curl and 6-way maps, thermal LUT, blue noise, typography composites | read-only |
-| `scripts/` | **Astra 6.3**: `process_plates.py`, `verify_assets.py`, `bake_lut.py`, `bake_sixway.py`, `bake_curl.py`, `bake_bluenoise.py` | read-only |
+| `scripts/` | **Astra 6.3**: `process_plates.py`, `verify_assets.py`, `bake_lut.py`, `bake_sixway.py`, `bake_curl.py`, `bake_bluenoise.py` (Phase 1 scripts `scripts/*phase01*.py` co-owned with **Lead** per v1.4) | read-only |
 | `src/` | **Fable**: Qt6 QML, qsb GLSL shaders, layer-shell breakout, PipeWire audio | read-only |
 | `tools/` | **Fable**: `snap-stage.sh`, `qa-capture.sh`, `install.sh` (`--rollback`) | read-only |
 | `assets/audio/` | **Project lead (`Magpie231`)**, until delegated by amendment: Phase 2 foley stems | read-only |
@@ -411,31 +411,29 @@ issue or PR comment addressed to the owner.
   height. These feed the §2.2 view vectors, §2.1 `_height` calibration and §3.5 ballistics.
 
 ```yaml anchors
-version: 0            # bump on every lock; Phase 1 sets version 1
-locked: false         # Locked in Phase 1
-# Preview geometry is drawn on a design grid. It cannot calibrate physical distances.
-preview: {projection: screen, horizon_y: 0.54, principal_point: [0.5, 0.5]}
+version: 1
+locked: true
 canvas: {output: DP-1, width_px: 3840, height_px: 2160, space: S}
 scale:
-  px_per_m: null      # Locked in Phase 1 (hull length / measured hull px)
+  px_per_m: 162.9     # Locked in Phase 1: S01 first-stage hull width 101.0 px (720p) = 303.0 px (4K) / 1.86 m
   hull_length_m: 22.7
   hull_diameter_m: 1.86
 camera:
-  horizon_y: null     # Locked in Phase 1
-  principal_point: null
-  vfov_deg: null
-  height_m: null
+  horizon_y: 0.5625   # Locked in Phase 1: S01 y=405 px (apron edge VP y=410.1 px & flat treeline base)
+  principal_point: [0.5, 0.5]
+  vfov_deg: 52.9      # Locked in Phase 1: f_720=723.6 px from collar foreshortening ry/rx=51/208 (beta=14.19 deg)
+  height_m: 3.37      # Locked in Phase 1: range D=13.33 m to silo center, h=D*tan(14.19 deg)
 anchors:
-  # Artist placements for compositing. Only A09 traces the reference canopy.
-  A01_silo_center:      {type: point, xy: [0.45, 0.81]}
-  A02_lid_hinge_axis:   {type: segment, a: [0.29, 0.755], b: [0.325, 0.865]}
-  A03_collar_rim:       {type: ellipse, center: [0.45, 0.81], rx_px: 600, ry_px: 148, rot_deg: -2}
-  A04_mast_bases:       {type: points, xy: [[0.018, 0.66], [0.983, 0.684]]}
+  # Measured directly on S01 frames 0, 180 and 225-235 in scene space S (3x display map to 3840x2160).
+  A01_silo_center:      {type: point, xy: [0.45, 0.8167]}
+  A02_lid_hinge_axis:   {type: segment, a: [0.2797, 0.7778], b: [0.3078, 0.8639]}
+  A03_collar_rim:       {type: ellipse, center: [0.4484, 0.8167], rx_px: 624, ry_px: 153, rot_deg: -1.0}
+  A04_mast_bases:       {type: points, xy: [[0.0063, 0.6583], [0.9828, 0.6833]]}
   A05_hover_trigger:    {type: rect, xywh: [0.875, 0.85, 0.1, 0.1]}
-  A06_sabot_spawn_ring: {type: ellipse, center: [0.45, 0.81], rx_px: 204, ry_px: 52, rot_deg: -2}
-  A07_ignition_origin:  {type: point, xy: [0.45, 0.755]}
-  A08_vent_domes:       {type: points, xy: [[0.25, 0.74], [0.65, 0.733]]}
-  A09_treeline:         # S01 frame 0, approximate upper canopy envelope
+  A06_sabot_spawn_ring: {type: ellipse, center: [0.4555, 0.825], rx_px: 204, ry_px: 51, rot_deg: -1.0}
+  A07_ignition_origin:  {type: point, xy: [0.4555, 0.7833]}
+  A08_vent_domes:       {type: points, xy: [[0.2914, 0.7708], [0.5359, 0.75]]}
+  A09_treeline:         # S01 frame 0, upper canopy envelope
     type: polyline
     xy:
       - [0, 0.524]
@@ -493,7 +491,7 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
 
 | # | Phase | Owner | Auditor | Depends on |
 |---|---|---|---|---|
-| 1 | Frame-by-frame dissection of `aLLJIVimP7M`; locked `TIMELINE_CUES.md`; normalised anchors and camera solve | Astra 6.3 (analysis; the lead merges the `docs/` changes) | Fable | — |
+| 1 | Frame-by-frame dissection of `aLLJIVimP7M`; locked `TIMELINE_CUES.md`; normalised anchors and camera solve | Astra 6.3 (editorial/colour) & Lead (kinematics/camera/lock, per v1.4) | Fable | — |
 | 2 | Mastered PipeWire foley stems (guard clack, detent thud, hatch hydraulics, mortar thump, solid-motor roar + sub-bass) and Neon smoke/sabot motion studies | Lead (stems); Gemini (Neon) (studies) | Astra 6.3 | 1 |
 | 3 | Banana 4K-target shadowless `#000000` matte plates (dormant pad, open silo/lid, Topol-M hull, 4–6 curved sabot strips, flip-guard toggle states) and 1:1 peak-ignition Master Key Art | Gemini (Banana) | Astra 6.3 | 1 |
 | 4 | 4K Lanczos upscale, alpha-dilated premultiplied RGBA, full PBR stack (with wet/dry concrete roughness), toroidal curl-noise and 6-way smoke/light maps, 1D HDR thermal LUT from `aLLJIVimP7M`, vector `ПУСК` typography, `verify_assets.py` 4-background pass | Astra 6.3 | Fable | 2 (studies), 3 |
@@ -659,3 +657,4 @@ The project is done when **all** of the following hold:
 | 1.1 | 2026-12-15 | Give the widget a visible, derived lid-close animation at C16 after the effects clear. Move idle, overlay unmap and the focus boundary to C17. Phase 1 evidence remains unlocked. |
 | 1.2 | 2026-12-15 | Propose a screen-space preview so artists can review composition, timing and colour before the evidence lock. Preserve the separate measured gate. |
 | 1.3 | 2026-12-16 | Lead approved the v1.1 C16 close and C17 idle boundary. Use S03 frame 614 (00:24.560) for R02 and R03 in place of frame 600 (00:24.000). The developed mid-plume and inner fold are visible at 614. The measured Phase 1 lock remains open. |
+| 1.4 | 2026-12-16 | Phase 1 reference lock completed by Lead (transferring kinematics/camera/lock and `scripts/*phase01*.py` alignment from Astra 6.3). Locked `anchors`, `cues` (`C00`–`C17`, chained across S01 & S06, cross-checked against S03/S05 within ±1 ref frame) and `samples` (`R01`–`R09` including `lid` and `sabot`) at `version: 1`, `locked: true`. Locked S01 camera solve (`px_per_m: 162.9`, `horizon_y: 0.5625`, `vfov_deg: 52.9`, `height_m: 3.37`), measured lid stop angle `142.3°` (peak `143.5°`), ejection velocity `14.06 m/s`, and observed sabot count `5`. Aligned `QA_GATES.md` `C16`→`C17`. Submitted to Fable for independent Phase 1 audit. |
