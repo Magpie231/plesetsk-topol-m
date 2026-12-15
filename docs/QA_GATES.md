@@ -1,6 +1,6 @@
 # QA_GATES — Pass/Fail Sign-off, Phases 1–10
 
-> **Status:** v1.6, Phase 1 signed off (Phase 3 delegated to Astra 6.3) · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
+> **Status:** v1.7, Phases 1–2 signed off · 2026-12-16. Governing document: [`CONTRACT.md`](CONTRACT.md).
 > Owners, auditors and dependencies are listed in CONTRACT §6.
 
 ## How a gate works
@@ -28,7 +28,7 @@
 | **G.2** | Halo & tiling seams | `scripts/verify_assets.py` (CONTRACT §4.2) over `#000000`, `#555555`, `#FFFFFF`, `#FF8800` | Exit 0. 0 halo components ≥ 4 px. Every wrap-boundary gradient ≤ interior mean + 3σ. |
 | **G.3** | Banding | In each named gradient mask (vignette, sky, smoke dissipation, spill falloff) of an output-bit-depth capture: count 9×9 blocks whose pixels all share one code value, excluding blocks at code 0 or max. Also inspect crops boosted by +3 EV. | Constant-block ratio **< 0.5 %** per mask. No contour visible in the boosted crops. |
 | **G.4** | Light sweep | Sweep a directional test light through 360° azimuth at 3 elevations over every PBR asset, then run the scene with the emitter placed behind each receiver. | Normal response matches OpenGL +Y (no inverted relief). Back-lit receivers brighten only through rim/bounce: their camera-facing interior mean luminance rises **≤ 10 %**. |
-| **G.5** | Precision, premultiply & sharpness | GPU readback of: (a) a known edge texel of a premultiplied sprite, (b) 3 thermal-LUT entries, (c) one 16-bit gradient asset. Upscale factors read from the manifest. | (a) equals the file value ±1 LSB, so no re-premultiply. (b) relative error ≤ 1e-3. (c) ≥ 16-bit effective precision on GPU. Every upscale factor ≤ 2.0, or an amendment approves it. |
+| **G.5** | Precision, premultiply & sharpness | GPU readback of: (a) a known edge texel of a premultiplied sprite, (b) 3 thermal-LUT entries, (c) one 16-bit gradient asset at texture/RGBA32F upload stage (v1.7 D-3; RGBA16F scene chain preserves 11-bit half-float precision, ≤ 32 LSB16). Upscale factors read from the manifest. | (a) equals the file value ±1 LSB, so no re-premultiply. (b) relative error ≤ 1e-3. (c) ≥ 16-bit effective precision at texture/RGBA32F upload (and ≤ 32 LSB16 in RGBA16F). Every upscale factor ≤ 2.0, or an amendment approves it. |
 | **G.6** | Native resolution & frame time | `tools/snap-stage.sh` asserts; `QSG_RENDER_TIMING=1 QSG_RHI_PROFILE=1` logs; `gpu_busy_percent` at 10 Hz × 60 s. | Mode `3840x2160@120`, scale 1, 3840×2160 buffer and offline frame. Peak per-surface CPU and GPU frame time **≤ 8.33 ms**. Idle GPU increase **< 2 %**. |
 | **G.7** | HDR headroom & bloom energy | Readback of the linear FP16 buffers before tone mapping at C10. | Ignition core > 1.0 and wet-puddle streak peak > 1.0 linear. Σ luminance after bloom / before bloom within **[0.98, 1.02]**. Fog keeps ≥ 85 % of mast/treeline edge contrast. |
 | **G.8** | Focus & click-through | A text editor has focus. A script types a 200-character string at 20 cps and clicks 10 points under the overlay during C00 → C17. | 200/200 characters received, 10/10 clicks received, focus unchanged at C17. |
@@ -77,17 +77,17 @@ space other than S; LUT samples taken from clipped pixels without flagging them.
 **Owner** Lead (stems), Gemini (Neon) (studies) · **Auditor** Astra 6.3 · **Depends on** 1
 
 Pass:
-- [ ] Stems `a01`–`a06` (CONTRACT §8) are present at 48 kHz, as 24-bit/32f WAV or FLAC.
-- [ ] Each stem has its integrated loudness and true peak recorded in
+- [x] Stems `a01`–`a06` (CONTRACT §8) are present at 48 kHz, as 24-bit/32f WAV or FLAC.
+- [x] Each stem has its integrated loudness and true peak recorded in
       `assets/audio/MANIFEST.json`. A trial sum placed at the Phase 1 cue offsets peaks at
-      ≤ −1.0 dBTP.
-- [ ] Transients of `a01`, `a02` and `a04` are marked (sample index) for audio-onset alignment.
-- [ ] No clicks, DC offset or truncated tails: the tail decays to below −60 dBFS before the
-      end of the file.
-- [ ] Neon studies cover (a) inner-fold vs outer-billow smoke and (b) sabot strip tumbling and
+      ≤ −1.0 dBTP (`−2.10 dBTP`, 480-sample C00 pre-roll).
+- [x] Transients of `a01`, `a02` and `a04` are marked (sample index) for audio-onset alignment.
+- [x] No clicks, DC offset or truncated tails: the tail decays to below −60 dBFS before the
+      end of the file (all tails `< −74.2 dBFS`).
+- [x] Neon studies cover (a) inner-fold vs outer-billow smoke and (b) sabot strip tumbling and
       arcs. `assets/motion_studies/MANIFEST.json` lists each clip with sha256 and the
       reference timestamps it studies.
-- [ ] The studies are isolated (subject only, no text, no UI), and each clip states its frame
+- [x] The studies are isolated (subject only, no text, no UI), and each clip states its frame
       rate and duration.
 
 Auto-fail: a stem at a sample rate other than 48 kHz; any study binary committed to git; a
@@ -95,10 +95,10 @@ study that is a re-cut of `aLLJIVimP7M` rather than an isolated study.
 
 | Role | Name | Date | Commit |
 |---|---|---|---|
-| Owner (stems) | | | |
-| Owner (studies) | | | |
-| Auditor | | | |
-| Lead | | | |
+| Owner (stems) | Magpie231 (Lead) | 2026-12-16 | `1494024` (audited `cb1831e`) |
+| Owner (studies) | Gemini (Neon) | 2026-12-16 | `b07bdf7` (audited `dfb6902`) |
+| Auditor | Astra 6.3 (`qa/phase02/AUDIT.md`) | 2026-12-16 | `7695a56` |
+| Lead | Magpie231 (Lead, v1.7 merge) | 2026-12-16 | `1494024` / `b07bdf7` |
 
 ---
 
@@ -334,8 +334,8 @@ Auto-fail: A/V offset > ±1 tick on any audio cue; the visual clock blocks on au
 
 **Owner** Fable (capture), Astra 6.3 (audit) · **Final sign-off** Lead · **Depends on** 1–9
 
-Precondition: the capture backend has been decided by amendment (CONTRACT §6 blocker:
-`wf-recorder` cannot capture on KWin).
+Precondition: the capture backend has been decided by amendment (**resolved in CONTRACT v1.7:**
+`xdg-desktop-portal ScreenCast → PipeWire → GStreamer`, replacing `wf-recorder`).
 
 Pass:
 - [ ] `tools/qa-capture.sh` records DP-1 at native **3840×2160, 120 fps**, with audio, for a

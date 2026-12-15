@@ -1,6 +1,6 @@
 # WORK_ORDERS — Lead Dispatch Board
 
-> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.6
+> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.7
 > **Authority:** This file is the canonical work-order queue on `main`. Only the Lead edits this file and flips statuses (`OPEN` → `IN_REVIEW` → `DONE`).
 
 ## How Agents Scan for Work Orders
@@ -20,12 +20,12 @@ When prompted to *"scan gh for outstanding work orders"*:
 |---|---|---|---|---|---|---|
 | [WO-001](#wo-001) | Astra 6.3 / Lead | 1 | **DONE** | `phase01/reference-lock` | — | Reference dissection, locked `CUES(t)`, S01 anchors/camera, `R01`–`R09` (`00723a8`) |
 | [WO-002](#wo-002) | Fable | 1 (Audit) | **DONE** | `phase01/reference-lock` | WO-001 | Independent Phase 1 audit (`qa/phase01/AUDIT.md`, `fa84642`) |
-| [WO-003](#wo-003) | Lead (`Magpie231`) | 2A | **IN_REVIEW** | `phase02/audio-stems` | Phase 1 | Mastered 48 kHz PipeWire foley stems (`a01`–`a06`, `cb1831e`, −2.10 dBTP trial sum) — awaiting Astra audit |
-| [WO-004](#wo-004) | Gemini (Neon) | 2B | **IN_REVIEW** | `phase02/motion-studies` | Phase 1 | Isolated smoke (`M01`) & sabot (`M02`) 1080p60 motion studies (`dfb6902`, binaries gitignored) — awaiting Astra audit |
+| [WO-003](#wo-003) | Lead (`Magpie231`) | 2A | **DONE** | `phase02/audio-stems` | Phase 1 | Mastered 48 kHz PipeWire foley stems (`a01`–`a06`, `1494024`, −2.10 dBTP, Phase 2 signed off) |
+| [WO-004](#wo-004) | Gemini (Neon) | 2B | **DONE** | `phase02/motion-studies` | Phase 1 | Isolated smoke (`M01`) & sabot (`M02`) 1080p60 studies (`b07bdf7`, Phase 2 signed off) |
 | [WO-005](#wo-005) | **Astra 6.3** (v1.6) | 3 | **BLOCKED** | `phase03/raw-plates` | Phase 1 | Blocked at `P00` (`9b91f5b`: `image_gen` fixed at `1672×941` < `2048 px`); holding for native ≥ 2048 px backend |
 | [WO-006](#wo-006) | **Astra 6.3** | 4 (Prep) | **DONE** | `phase04/prep-bakers` | Phase 1 | Bakers (`bake_bluenoise`, `bake_curl`, `bake_lut`) & `verify_assets.py` merged to `main` (`a5e8646`, 13/13 tests pass) |
-| [WO-007](#wo-007) | Fable | 5 (Prep) | **OPEN** | `phase05/wayland-scaffold` | Phase 1 | Qt6/LayerShellQt/HDR scaffold, `CUES(t)` parser, `tools/snap-stage.sh`, KWin Phase 10 capture spike |
-| [WO-008](#wo-008) | **Astra 6.3** | 2 (Audit, **P1**) | **OPEN** | `phase02/audit` | WO-003, WO-004 | Independent Phase 2 audit (`qa/phase02/AUDIT.md`) covering `phase02/audio-stems` (`cb1831e`) & `phase02/motion-studies` (`dfb6902`) |
+| [WO-007](#wo-007) | Fable | 5 (Prep) | **DONE** | `phase05/wayland-scaffold` | Phase 1 | Qt6/LayerShellQt/HDR scaffold, `CUES(t)` parser, `tools/snap-stage.sh`, KWin capture spike merged to `main` (`575bff7`; D-1–D-4 codified in v1.7) |
+| [WO-008](#wo-008) | **Astra 6.3** | 2 (Audit) | **DONE** | `phase02/audit` | WO-003, WO-004 | Independent Phase 2 audit (`qa/phase02/AUDIT.md`, `7695a56`) — PASS, merged & signed off |
 
 ---
 
@@ -47,7 +47,7 @@ When prompted to *"scan gh for outstanding work orders"*:
 ## WO-003
 - **Assignee:** Project Lead (`Magpie231`)
 - **Phase:** Phase 2A — Mastered PipeWire Foley Stems
-- **Status:** `IN_REVIEW` (`cb1831e` on `phase02/audio-stems`, awaiting Astra 6.3 Phase 2 audit alongside `WO-004`)
+- **Status:** `DONE` (`1494024` merged to `main`, audited by Astra 6.3 `7695a56`, Phase 2 signed off in v1.7)
 - **Base / Branch:** `main` (`00723a8`) → `phase02/audio-stems`
 - **Allowed Paths:** `assets/audio/`, `qa/phase02/REPORT.md`
 - **Governing Specs:** `CONTRACT.md` §8, §9.2; `TIMELINE_CUES.md` §4; `QA_GATES.md` Phase 2
@@ -71,7 +71,7 @@ Commit and push `phase02/audio-stems` for Astra 6.3's Phase 2 audit (paired with
 ## WO-004
 - **Assignee:** Gemini (Neon)
 - **Phase:** Phase 2B — Isolated Smoke & Sabot Motion Studies
-- **Status:** `IN_REVIEW` (`dfb6902` on `phase02/motion-studies`, awaiting Astra 6.3 Phase 2 audit under `WO-008`)
+- **Status:** `DONE` (`b07bdf7` merged to `main`, audited by Astra 6.3 `7695a56`, Phase 2 signed off in v1.7)
 - **Base / Branch:** `main` (`00723a8`) → `phase02/motion-studies`
 - **Allowed Paths:** `assets/motion_studies/MANIFEST.json`, `qa/phase02/REPORT.md` (append Neon section; **never commit video binaries** — `.gitignore` excludes them)
 - **Governing Specs:** `CONTRACT.md` §3.1, §3.5, §5.2, §9.2; `QA_GATES.md` Phase 2
@@ -173,7 +173,7 @@ While Phase 2 and Phase 3 assets are in production, build and unit-test the Phas
 ## WO-007
 - **Assignee:** Fable
 - **Phase:** Phase 5 Preparation (Wayland/Qt6/HDR Scaffold, `CUES(t)` Runtime & Phase 10 Capture Spike)
-- **Status:** `OPEN`
+- **Status:** `DONE` (`575bff7` merged to `main`; Lead rulings D-1–D-4 codified in CONTRACT v1.7)
 - **Base / Branch:** `main` (`00723a8`) → `phase05/wayland-scaffold`
 - **Allowed Paths:** `src/`, `tools/`, `qa/phase05/PREP_SPIKE.md` (prep notes only; do **NOT** touch `docs/`, `scripts/`, or `assets/`, and do **NOT** request Phase 5 sign-off until Phase 4 signs off)
 - **Governing Specs:** `CONTRACT.md` §0.3, §1.1–§1.3, §3.3, §3.6, §5.1, §5.2, §5.4 (Ban #1, #3, #6, #7), §6 (Phase 10 capture blocker), §7.1–§7.4; `TIMELINE_CUES.md` §4
@@ -207,9 +207,9 @@ While Phases 2–4 assets are in production, build and verify the zero-asset run
 ---
 
 ## WO-008
-- **Assignee:** **Astra 6.3** (Auditor, **Priority 1** — `WO-005` is `BLOCKED`, `WO-006` is `DONE`; `scripts/verify_assets.py --audit-phase2` is now merged on `main`)
+- **Assignee:** **Astra 6.3** (Auditor)
 - **Phase:** Phase 2 — Independent Audit (`qa/phase02/AUDIT.md`)
-- **Status:** `OPEN`
+- **Status:** `DONE` (`7695a56` merged to `main`; findings #1–#3 resolved and Phase 2 signed off in v1.7)
 - **Base / Branch:** `main` → `phase02/audit`
 - **Allowed Paths:** `qa/phase02/AUDIT.md` (append-only; do **NOT** modify `assets/audio/`, `assets/motion_studies/`, `docs/`, or `qa/phase02/REPORT.md`)
 - **Audited Commits:**

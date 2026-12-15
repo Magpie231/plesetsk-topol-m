@@ -1,6 +1,6 @@
 # CONTRACT — Plesetsk Topol-M Production Bible
 
-> **Status:** Contract v1.6, Phase 1 signed off (Phase 3 delegated to Astra 6.3) · 2026-12-16
+> **Status:** Contract v1.7, Phases 1–2 signed off; Phase 4 bakers & Phase 5 scaffold merged · 2026-12-16
 > **Authority:** This file is the single source of truth for the project. Where any other file
 > (README, code comment, agent prompt, chat message) disagrees with it, this file wins.
 > **Keywords:** MUST / MUST NOT / SHOULD are used as in RFC 2119. Every MUST is enforced by a
@@ -96,9 +96,12 @@ sabot strips; dense ochre-grey smoke column.
   values back.
 - **DP-1 output:** DP-1 runs HDR. The final transform targets the HDR swapchain/colour
   description that Qt RHI negotiates with KWin (`wp_color_manager_v1`), so values above SDR
-  white reach the panel. The format actually negotiated MUST be logged at startup. If HDR
-  output cannot be negotiated, the same scene-linear pipeline is tone-mapped to SDR, and the
-  fallback is **logged and reported as a Phase 5 finding. It is never a silent default.**
+  white reach the panel. On Mesa/KWin Wayland (`QSG_RHI_HDR=scrgb`), the window MUST also set
+  `QSurfaceFormat::setColorSpace(QColorSpace::SRgbLinear)` so QtWayland attaches the extended-
+  linear-sRGB `wp_image_description_v1` to the surface (verified on the wire by `tools/check-hdr.sh`;
+  resolved per v1.7 from Fable's WO-007 spike D-2). The format actually negotiated MUST be logged
+  at startup. If HDR output cannot be negotiated, the same scene-linear pipeline is tone-mapped to
+  SDR, and the fallback is **logged and reported as a Phase 5 finding. It is never a silent default.**
 - Side monitors are SDR-only (§0.3) and receive the SDR transform of the same tone mapper.
 
 ### 1.3 Zero banding mandate
@@ -514,13 +517,16 @@ Full Pass/Fail checklists, evidence paths and sign-off blocks are in
 | 9 | Frame-accurate PipeWire audio lock to `CUES(t)` and a subtle 150 ms acoustic-driven micro-impulse | Fable | Astra 6.3 | 2, 8 |
 | 10 | Final native 4K/120 Hz video+audio capture, audited against `aLLJIVimP7M`: zero haloing, zero banding, zero frame drops, 1:1 photoreal sign-off | Fable (capture), Astra 6.3 (audit) | Lead | 1–9 |
 
-> **Open blocker for Phase 10, recorded 2026-12-15:** the brief names `wf-recorder` as the
-> capture tool. `wf-recorder` 0.6.0 on this host exits with *"compositor doesn't support
-> wlr-screencopy-unstable-v1"*. KWin does not offer that protocol. A KWin-compatible capture
-> backend must be chosen by amendment before Phase 10 starts. The candidates are the
-> xdg-desktop-portal ScreenCast → PipeWire path (e.g. OBS, or GStreamer `pipewiresrc`) and
-> Spectacle/KPipeWire. The gate criteria in `QA_GATES.md` Phase 10 do not depend on which tool
-> is chosen.
+> **Phase 10 capture backend (decided in v1.7, 2026-12-16, resolving Fable WO-007 spike D-1):**
+> `wf-recorder` 0.6.0 cannot capture on KWin (no `wlr-screencopy-unstable-v1`), Spectacle CLI is
+> not automatable, and `ffmpeg kmsgrab` requires `CAP_SYS_ADMIN`. The approved Phase 10 capture
+> backend is **`xdg-desktop-portal ScreenCast → PipeWire → GStreamer (pipewiresrc)`** (`tools/capture-spike.py`
+> proven at native 3840×2160 up to 120 fps unattended via restore token). Three implementation items
+> remain before Phase 10 execution: (1) clean encoder / fast-disk raw capture + offline encode with
+> explicit 48 kHz stereo audio caps, (2) attributing late frame intervals against G.6 once the real
+> scene renders, and (3) KWin's cast stream is 8-bit SDR `AR24`, so Phase 10 ΔE2000 colour audits
+> compare the SDR cast against BT.1886 reference frames while HDR headroom (> 1.0 linear) is
+> verified directly via G.7 linear FP16 GPU readback.
 
 ---
 
@@ -672,3 +678,4 @@ The project is done when **all** of the following hold:
 | 1.4 | 2026-12-16 | Phase 1 reference lock completed by Lead (transferring kinematics/camera/lock and `scripts/*phase01*.py` alignment from Astra 6.3). Locked `anchors`, `cues` (`C00`–`C17`, chained across S01 & S06, cross-checked against S03/S05 within ±1 ref frame) and `samples` (`R01`–`R09` including `lid` and `sabot`) at `version: 1`, `locked: true`. Locked S01 camera solve (`px_per_m: 162.9`, `horizon_y: 0.5625`, `vfov_deg: 52.9`, `height_m: 3.37`), measured lid stop angle `142.3°` (peak `143.5°`), ejection velocity `14.06 m/s`, and observed sabot count `5`. Aligned `QA_GATES.md` `C16`→`C17`. Submitted to Fable for independent Phase 1 audit. |
 | 1.5 | 2026-12-16 | Phase 1 signed off (Owner `480dc24`, Auditor Fable `fa84642`, Lead merge to `main`). Lead rulings on Fable audit findings: (F-1) accept `C10` distant-view photometric plateau in `S06` (`+26/+27` vs `+23/+24/+25` in `S01`/`S03`/`S05`) while mechanical onsets `C06`–`C09` agree within ±1 ref frame across all four views; (F-2) lock compositing split between collar/lid (`A01`/`A03`, `x=0.4500/0.4484`) and launch axis (`A06`/`A07`, `x=0.4555`); (F-3) note `C14` smoke-to-zero decay endpoint at `S06 f1562` is authored; (F-4/F-5/F-6) record `A04` right mast as authored, `vfov_deg ±5°` / `horizon_y ±0.01` tolerances, `S06` `C07`/`C08` = `1334`/`1338`, and align `QA_GATES.md` lock wording. Unblocks Phases 2 and 3 in parallel. |
 | 1.6 | 2026-12-16 | Reassign Phase 3 (`assets/raw_plates/`, `WO-005`) from Gemini (Banana) to **Astra 6.3** due to Banana usage limit; reassign Phase 3 independent Auditor to **Fable** to preserve Owner ≠ Auditor separation. All Phase 3 quality gates (≥ 2048 px, pure `#000000` mattes, aligned `_white` pairs for `P07_{1..5}`, `P09`, `P10`, zero text Ban #5, zero baked lighting/fire in P-plates Ban #2) remain unchanged. |
+| 1.7 | 2026-12-16 | Phase 2 signed off (Owner stems `1494024`, Owner studies `b07bdf7`, Auditor Astra 6.3 `7695a56`, Lead merge to `main`, resolving WO-008 findings #1–#3). Merged Fable's `WO-007` Wayland/Qt6/HDR scaffold (`575bff7`) and codified Lead rulings on spike items D-1–D-4: (D-1) adopt `xdg-desktop-portal ScreenCast → PipeWire → GStreamer` as Phase 10 capture backend with SDR-cast colour audit + G.7 FP16 HDR readback; (D-2) require `QSurfaceFormat::setColorSpace(SRgbLinear)` + `tools/check-hdr.sh` wire check in §1.2; (D-3) clarify G.5(c) ≥16-bit effective precision at texture/RGBA32F upload stage; (D-4) state pre-cue defaults (`1.0`) for `C01.opacity` and `C08.occlusion` in `TIMELINE_CUES.md`. |

@@ -5,9 +5,8 @@ A 1:1 photorealistic KDE Plasma 6 desktop widget of an **RT-2PM2 Topol-M** silo 
 4K / 120 Hz HDR, and breaks out over the desktop through a click-through Wayland layer-shell
 overlay.
 
-> **Status: Phase 1 signed off (Contract v1.5); Phases 2 & 3 unblocked.** Reference dissection,
-> locked `CUES(t)` (`C00`–`C17`), S01 anchors/camera solve (`px_per_m = 162.9`), and sample
-> register (`R01`–`R09`) are audited by Fable (`qa/phase01/AUDIT.md`) and merged to `main`.
+> **Status: Phases 1 & 2 signed off (Contract v1.7); Phase 4 bakers & Phase 5 Wayland/HDR scaffold merged on `main`.**
+> Phase 3 (`WO-005`, native ≥ 2048 px raw plates) is currently held for a ≥ 2048 px backend and is the sole gate ahead of Phases 4–10.
 > - **Production Bible:** **[`docs/CONTRACT.md`](docs/CONTRACT.md)** (where anything disagrees, the contract wins).
 > - **Active Work Orders (for all agents):** **[`docs/WORK_ORDERS.md`](docs/WORK_ORDERS.md)** — scan `origin/main:docs/WORK_ORDERS.md` for `OPEN` work orders assigned to your role.
 
@@ -79,7 +78,7 @@ and the lead merges.
 | # | Phase | Owner | Gate |
 |---|---|---|---|
 | 1 | Frame-by-frame dissection of `aLLJIVimP7M`; lock `CUES(t)`, anchors, camera solve | Astra 6.3 / Lead | ☑ |
-| 2 | Mastered foley stems + Neon smoke/sabot motion studies | Lead / Gemini (Neon) | ☐ |
+| 2 | Mastered foley stems + Neon smoke/sabot motion studies | Lead / Gemini (Neon) | ☑ |
 | 3 | 4K-target `#000000` matte plates + peak-ignition Master Key Art | Astra 6.3 (v1.6) | ☐ |
 | 4 | 4K processing, PBR stack, curl + 6-way maps, HDR thermal LUT, `ПУСК` typography, 4-background verify | Astra 6.3 | ☐ |
 | 5 | Dormant 2.5D scene, dithered vignette, idle micro-life, native 4K still QA | Fable | ☐ |
@@ -93,10 +92,9 @@ Each phase's Pass/Fail checklist and sign-off block is in
 [`docs/QA_GATES.md`](docs/QA_GATES.md).
 
 ### Open items recorded at bootstrap
-- **Phase 10 capture backend.** `wf-recorder` cannot capture on KWin, which has no
-  wlr-screencopy protocol. A KWin-compatible backend must be chosen by amendment before Phase 10
-  (CONTRACT §6).
-- **`assets/audio/` owner.** Held by the lead until it is delegated (CONTRACT §5.2).
+- **Phase 10 capture backend (Decided in v1.7):** `xdg-desktop-portal ScreenCast → PipeWire → GStreamer`
+  (`pipewiresrc`), replacing `wf-recorder` (CONTRACT §6, proven by Fable's WO-007 spike).
+- **`assets/audio/` owner:** Delivered by Lead in Phase 2 (signed off in v1.7).
 
 ## Non-negotiables (summary; the full list is CONTRACT §5.4)
 

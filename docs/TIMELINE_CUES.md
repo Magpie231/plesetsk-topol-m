@@ -323,10 +323,14 @@ onto `C09` (`S01 f0240` ≡ `S06 f1342`) without subtracting timestamps across c
 `C15`, `C16` and `C17` are derived UX/post-launch reset cues (CONTRACT v1.1 & §3.4).
 
 All envelope keys are local ticks. Apply smoothstep to each consecutive pair and hold endpoints
-across gaps. The five tracked sabot strips use the listed stagger delays (`max + 135 = 154 =
-C07.dur_ticks`). Fire colours come exclusively from `thermal_lut`. Shockwave and heat-haze caps
-remain 6 px and 2 px. The overlay runs `C00`→`C17`, side-monitor flash `C09`→`C12`, and `C16`
-reverses the measured resting open angle (`142.3°`) back to `0°` after `C14` and `C15` finish.
+across gaps. **Pre-cue defaults (CONTRACT v1.7, resolving WO-007 D-4):** before the first cue
+carrying an envelope, every envelope evaluates to `0.0` **except** `C01.opacity` (`1.0` while the
+trigger is visible prior to commit) and `C08.occlusion` (`1.0` during `C06`→`C08` while the hull
+base remains inside the silo collar). The five tracked sabot strips use the listed stagger delays
+(`max + 135 = 154 = C07.dur_ticks`). Fire colours come exclusively from `thermal_lut`. Shockwave
+and heat-haze caps remain 6 px and 2 px. The overlay runs `C00`→`C17`, side-monitor flash
+`C09`→`C12`, and `C16` reverses the measured resting open angle (`142.3°`) back to `0°` after `C14`
+and `C15` finish.
 
 ## 5. Reference sample register (Phase 1 → Phase 4 hand-off)
 
