@@ -162,3 +162,44 @@ done
 ```
 
 **Auditor sign-off · Astra 6.3 · 2026-12-16.** Phase 2 technical gates pass for `cb1831e` and `dfb6902` using the independently aligned trial. The submitted C00 placement and WO-004 prompt omission remain owner findings. Final acceptance belongs to the Lead.
+
+---
+
+## WO-015 · Phase 2A remaster delta · 16 December 2026
+
+**Auditor sign-off — Astra 6.3, commit `82298937873804e34395416bbeb0ff325598a669`.** The six stem files, marker placements and summed peak pass the Phase 2 audio limits. **The recorded trial differs from the locked C02 envelope.** The Lead should regenerate the trial from the locked curve and refresh its manifest digest and loudness. Phase 2B is unchanged.
+
+The audit ran at `b680ff4` with identical audio files to `8229893`. All six SHA-256 digests matched. FFprobe confirmed stereo, 48 kHz, 24-bit `pcm_s24le` throughout. FFmpeg 9.1 measured the following values with `ebur128=peak=true`. Digital silence means all 2,400 final stereo frames were zero. The maximum absolute channel mean was 2.55 × 10⁻¹⁰ full scale or less. All stems start and end at digital zero.
+
+| Stem | Frames | LUFS | dBTP | Last 50 ms peak, dBFS | Marker / first 10% crossing |
+|---|---:|---:|---:|---|---|
+| a01 | 20,160 | −28.5 | −7.6 | −119.39 | 480 / 480 |
+| a02 | 24,000 | −26.0 | −6.4 | −90.24 | 480 / 480 |
+| a03 | 393,600 | −20.4 | −8.5 | Digital silence | Unmarked |
+| a04 | 76,800 | −15.5 | −5.0 | Digital silence | 480 / 284 |
+| a05 | 374,400 | −11.9 | −5.5 | Digital silence | 480 / 227 |
+| a06 | 201,600 | −22.5 | −8.2 | Digital silence | Unmarked |
+
+The four declared markers are exactly 480 samples. The earlier audit’s first-stereo-peak crossing rule places a04 and a05 respectively 196 and 253 samples earlier, both within 400 samples. Sample 480 is a scheduling marker on those two waveforms. Exact equality to the earlier threshold definition is unconfirmed.
+
+The a01 and a02 files were unchanged. The reference digest was `44b71eaa8bf40210ad5386105b488af42129e54297c04b322e9a6ad265dc89b4`. Mono waveform correlations after aligning the declared source windows were 0.9413, 0.9575, 0.9910 and 0.7600 for a03–a06 respectively, with 18–95 Hz filtering for the last comparison. The changed paths are confined to the Lead’s audio, owner report and gate records. The Ban 6 source and build scan found no reference-media paths or video decoder linkage in `src/`. Runtime playback loads offline WAVs.
+
+### Independent trial evidence
+
+Both renders used 1,017,280 stereo frames, 480 frames of pre-roll, the six locked placements and C16 at −2 dB with 50 ms sine-squared edges. The interactive a01 precedes the trial. The locked C02 gain keys are at local ticks 0, 18, 900 and 940. Moving the inner keys to 36 and 860 reproduced the submitted file byte for byte. Only those keys differed between the reconstructions.
+
+| Reconstruction | LUFS | dBTP | SHA-256 |
+|---|---:|---:|---|
+| Locked timeline | −13.6 | −2.9 | `564b1e98b5982d2bf186a84f08fceaeb7b0050617d737bbd6d3db118ed67f244` |
+| Submitted envelope | −13.7 | −2.9 | `98dc8a9475a1270db6562cd212828e228a1a08b9625573e10708a392b96f1d5d` |
+
+The verifier passed the reconstructed submitted trial with zero failures. The locked render failed only the submitted digest check. Both peaks clear the −1.0 dBTP ceiling. A separate build of `src/tests/test_audio.cpp` against the current mixer confirmed the 480-frame origin and −2.905 dBFS sample peak. Five stale assertions failed at lines 39 (twice), 57, 58 and 77. Fable should update the old lengths, markers, offsets and peak expectation. No owner files were edited.
+
+```sh
+out=$(mktemp -d)
+python3 scripts/audit_audio_mix.py --out-dir "$out"
+python3 scripts/verify_assets.py --audit-phase2 --manifest assets/audio/MANIFEST.json \
+  --trial-sum "$out/submitted.wav" --out-dir "$out/submitted-check"
+python3 scripts/verify_assets.py --audit-phase2 --manifest assets/audio/MANIFEST.json \
+  --trial-sum "$out/locked.wav" --out-dir "$out/locked-check"
+```
