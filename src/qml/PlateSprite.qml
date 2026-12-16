@@ -15,6 +15,7 @@ ShaderEffect {
     property var albedo
     property var nra
     property var hmm
+    property real ambient: s.ambient === undefined ? 1 : s.ambient
     property real emissive: 0
     property real solid: 0                // 1: a solid slab, see sprite.frag
 

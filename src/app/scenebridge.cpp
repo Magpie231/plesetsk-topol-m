@@ -11,7 +11,7 @@ namespace {
 
 // Look constants, calibrated against the reference frames in WO-016
 // (qa/phase07/REPORT.md). Each can be overridden with --tune for calibration.
-constexpr double kLightGain = 100.0;       // multiplies the LUT radiance of the fireball as a light
+constexpr double kLightGain = 130.0;       // multiplies the LUT radiance of the fireball as a light
 constexpr double kLightUShift = 0.45;      // LUT offset of the light colour from the cue's kelvin
 constexpr double kFireEdgeUShift = 0.2;    // LUT offset of the fireball's rim
 constexpr double kFogMax = 0.12;          // never above 0.15 (CONTRACT 3.3)
@@ -294,11 +294,15 @@ void SceneBridge::updateFrame()
         open["plane"] = v4(p.planeOpen);
         open["nrot"] = mat(p.normalOpen, false);
         open["taps"] = taps;
-        QVariantMap edge = spriteAt(p.edgePlate, p.edgePlate, p.wEdge);
+        // The underside gets less skylight as it turns away from the sky.
+        // Ease the ambient correction in after the edge transition.
+        const double shade = std::clamp((p.angleDeg - m_lid.edgeOnDeg()) / 55.0, 0.0, 1.0);
+        open["ambient"] = 1.0 - 0.42 * shade * shade * (3.0 - 2.0 * shade);
+        QVariantMap edge = spriteAt(p.edgePlate, p0.edgePlate, p.wEdge);
         edge["rect"] = v4(p.wEdge > 0 ? outputBox(p.edgePlate, edgeBox, canvas) : none);
         edge["plane"] = v4(p.planeOpen);
         edge["nrot"] = mat(M3(), false);
-        edge["taps"] = 1.0;
+        edge["taps"] = taps;
         f["lidClosed"] = closed;
         f["lidOpen"] = open;
         f["lidEdge"] = edge;
@@ -406,6 +410,7 @@ void SceneBridge::updateFrame()
             const double half = 0.5 * std::max(p.sizePx * tune("smokeSize", kSmokeSize), 1.0);
             m["rect"] = p.alpha > 0 ? v4(QRectF(p.posPx.x() - half, p.posPx.y() - half, 2 * half, 2 * half)) : v4(none);
             m["frame"] = p.frame;
+            m["gasMotion"] = QVector4D(p.motion[0], p.motion[1], p.motion[2], p.motion[3]);
             m["rotation"] = p.rotation;
             m["alpha"] = std::min(1.0, p.alpha * tune("smokeAlpha", kSmokeAlpha));
             m["heat"] = p.heat;

@@ -1,5 +1,6 @@
 #include <QThread>
 #include "sequence.h"
+#include <algorithm>
 #include <ctime>
 
 qint64 Sequence::nowNs()
@@ -29,6 +30,12 @@ double Sequence::kelvin() const
 }
 
 bool Sequence::overlayWanted() const { return m_running && m_tick < m_t.endTick(); }
+
+double Sequence::sideLight() const
+{
+    const double remaining = std::clamp((m_t.cue("C12").tick - m_tick) / 24.0, 0.0, 1.0);
+    return light() * remaining * remaining * (3.0 - 2.0 * remaining);
+}
 
 bool Sequence::sideWanted() const
 {

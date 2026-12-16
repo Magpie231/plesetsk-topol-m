@@ -15,6 +15,7 @@ class Sequence : public QObject {
     Q_PROPERTY(int tick READ tick NOTIFY tickChanged)
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(double light READ light NOTIFY tickChanged)
+    Q_PROPERTY(double sideLight READ sideLight NOTIFY tickChanged)
     Q_PROPERTY(double smoke READ smoke NOTIFY tickChanged)
     Q_PROPERTY(double bloomK READ bloomK NOTIFY tickChanged)
     Q_PROPERTY(double veil READ veil NOTIFY tickChanged)
@@ -31,6 +32,7 @@ public:
     int tick() const { return m_tick; }
     bool running() const { return m_running; }
     double light() const { return m_t.value("light", m_tick); }
+    double sideLight() const;
     double smoke() const { return m_t.value("smoke", m_tick); }
     double bloomK() const { return m_t.value("bloom_k", m_tick); }
     double veil() const { return m_t.value("veil", m_tick); }

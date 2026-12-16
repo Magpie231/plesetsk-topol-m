@@ -20,7 +20,7 @@ Item {
         ShaderEffect {
             anchors.fill: parent
             property point innerEdge: root.innerEdge
-            property real intensity: root.live ? seq.light : 0
+            property real intensity: root.live ? seq.sideLight : 0
             property real kelvin: root.live ? seq.kelvin : 3400
             property real reach: 0.35
             property vector4d lutColour: root.live ? scene.frame.emitterTint : Qt.vector4d(0, 0, 0, 0)

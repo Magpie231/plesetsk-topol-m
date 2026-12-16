@@ -26,6 +26,31 @@ int main(int argc, char **argv)
     using namespace ptm;
     const Camera cam(t.anchors());
 
+    // The scalar fallback and packed integration produce the same motion.
+    {
+        gas::State packed, scalar;
+        for (int i = 0; i < 600; ++i) {
+            const gas::Channels force{std::sin(i * 0.1f), 0.17f, -0.9f, 0.3f};
+            gas::step(packed, force);
+            gas::scalarStep(scalar, force);
+            for (int j = 0; j < 4; ++j) {
+                CHECK(std::abs(packed.x[j] - scalar.x[j]) < 1e-5f);
+                CHECK(std::abs(packed.v[j] - scalar.v[j]) < 1e-5f);
+            }
+        }
+        const gas::Motion cloud(0.4f, false, 10), low(0.4f, true, 10);
+        const auto middle = cloud.at(1.25);
+        CHECK(cloud.at(-1) == gas::Channels{});
+        CHECK(cloud.at(12) == cloud.at(10));
+        CHECK(middle == cloud.at(1.25));
+        CHECK(middle[1] > low.at(1.25)[1] && low.at(1.25)[1] > 0);
+        for (int i = 0; i < 1200; ++i) {
+            const auto a = cloud.at(i / 120.0);
+            for (int j = 0; j < 4; ++j)
+                CHECK(std::abs(a[j]) < (j == 2 ? 2.0 : 0.25));
+        }
+    }
+
     // ---- Camera ----
     CHECK(std::fabs(cam.focalPx() - 2170.89) < 0.05);
     // A point far away on the ground lies on the horizon line, y = 0.5625 * 2160.
@@ -41,6 +66,19 @@ int main(int argc, char **argv)
 
     // ---- Lid ----
     const Lid lid(t, cam, QPointF(1665.5, 1781), 674.5, QRectF(1865, 462, 105, 1317));
+    {
+        Lid registered = lid;
+        registered.setOpenPlateBox(QRectF(1436, 624, 1261, 855));
+        const QPointF tab(1436 + 1261 * 0.93, 624 + 855 * 0.91);
+        const QPointF contact(3840 * (0.2797 + 0.3078) / 2, 2160 * (0.7778 + 0.8639) / 2);
+        for (double k = 427; k <= 2542; k += 0.5) {
+            const LidPose pose = registered.pose(k);
+            if (pose.wOpen > 0)
+                CHECK(dist(pose.openPlate.map(contact), tab) < 1e-5);
+            if (pose.wEdge > 0)
+                CHECK(dist(pose.edgePlate.map(contact), QPointF(1917.5, 1779)) < 1e-5);
+        }
+    }
     CHECK(std::fabs(lid.angleAt(0)) < 1e-9);
     CHECK(std::fabs(lid.angleAt(427 + 494) - 143.5) < 1e-6);          // overshoot peak
     CHECK(std::fabs(lid.angleAt(921 + 43) - 142.3) < 1e-6);           // locked stop
@@ -134,7 +172,8 @@ int main(int argc, char **argv)
         for (int k : {1200, 1301, 1500, 2000}) {
             const QList<Puff> a = p.puffs(k), b = q.puffs(k);
             for (int i = 0; i < a.size(); ++i)
-                CHECK(a[i].posPx == b[i].posPx && a[i].alpha == b[i].alpha && a[i].frame == b[i].frame);
+                CHECK(a[i].posPx == b[i].posPx && a[i].alpha == b[i].alpha && a[i].frame == b[i].frame
+                      && a[i].motion == b[i].motion);
             for (const Puff &f : a) CHECK(f.frame >= 0 && f.frame <= 23 && f.heat >= 0 && f.heat <= 1);
         }
         CHECK(std::fabs(p.emitterKelvin(1186) - 3400) < 1e-9 && std::fabs(p.emitterKelvin(1301) - 3600) < 1e-9);

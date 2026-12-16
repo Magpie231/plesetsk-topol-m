@@ -27,6 +27,7 @@ layout(std140, binding = 0) uniform buf {
     float emissiveGain;
     float lutPeak;
     float crease;        // 0 .. 1: how dark the folds between billows are
+    vec4 gasMotion;       // drift, lift, roll, expansion
     float relief;        // strength of the billow relief shading
 };
 layout(binding = 1) uniform sampler2D rlt;    // right, left, top, density
@@ -43,11 +44,21 @@ vec2 cellUv(float index, vec2 uv)
     return (cell + clamp(uv, inset, 1.0 - inset)) / grid;
 }
 
+// Backtrace two counter-rotating eddies in screen space, so hot gas
+// rolls up even when the underlying flipbook is rotated.
+vec2 vortex(vec2 d)
+{
+    return vec2(-d.y, d.x) * exp2(-58.0 * dot(d, d));
+}
+
 void main()
 {
     if (alpha <= 0.0) { fragColor = vec4(0.0); return; }
     float cr = cos(turn), sr = sin(turn);
     vec2 q = qt_TexCoord0 - 0.5;
+    float support = 1.0 - smoothstep(0.27, 0.49, length(q));
+    vec2 pair = vortex(q - vec2(0.15, -0.09)) - vortex(q - vec2(-0.15, -0.09));
+    q -= support * (vec2(gasMotion.x, -gasMotion.y) + gasMotion.z * pair + gasMotion.w * q);
     vec2 uv = vec2(cr * q.x + sr * q.y, -sr * q.x + cr * q.y) + 0.5;
     // Advect the lookup with the curl flow, drifting with time.
     vec2 flow = texture(curl, uv * 1.3 + vec2(seed * 7.0, seed * 3.0) + vec2(0.0, time * 0.05)).xy;
@@ -69,11 +80,13 @@ void main()
     // The outline is a ring of round billows, not the atlas's wisps: a disc
     // inside the baked cloud whose radius swells and dips with the height map.
     vec2 c = uv0 - vec2(0.5, 0.52);
-    float ang = atan(c.y, c.x);
-    float bump = texture(curl, vec2(ang * 0.32 + seed * 9.0, seed * 4.0 + time * 0.01)).b
+    vec2 radial = c * inversesqrt(max(dot(c, c), 0.0001));
+    float bump = texture(curl, radial * 0.36 + vec2(seed * 9.0, seed * 4.0 + time * 0.06)).b
                + 0.5 * texture(curl, uv0 * 2.6 + vec2(seed * 2.0, seed * 6.0)).b;
     float reach = mix(0.20, 0.36, smoothstep(0.0, 7.0, frame)) * (0.66 + 0.52 * bump / 1.5);
-    density *= 1.0 - smoothstep(reach - 0.035, reach, length(c));
+    // A soft fringe of entrained wisps survives outside the dense centre.
+    float fringe = 0.025 + 0.065 * thin;
+    density *= 1.0 - smoothstep(reach - 0.05, reach + fringe, length(c));
     // Most of a slice is empty: stop before the lighting lookups.
     if (density * alpha < 1.0 / 1024.0) { fragColor = vec4(0.0); return; }
     vec4 b0 = texture(bbf, cellUv(f0, uv)), b1 = texture(bbf, cellUv(f0 + 1.0, uv));
@@ -107,7 +120,9 @@ void main()
     // thermal LUT's smoke end; both sky colours are measured from P00_sky.
     vec3 skyIn = (skyTop.rgb * zenith * 0.8 + skyHorizon.rgb * around * 0.2) * reliefSky;
     vec3 fireIn = lightCol.rgb * (fire * fire) * reliefFire * lit * fireScatter;
-    vec3 colour = smokeAlbedo.rgb * open * (skyIn * skyTop.a + fireIn);
+    // Preserve deep folds under the cap while softer skylight reaches
+    // the thin edges. Scattered firelight warms the dense lower banks.
+    vec3 colour = smokeAlbedo.rgb * open * (skyIn * skyTop.a * (1.0 - 0.28 * density) + fireIn);
     // Incandescent inner folds: the baked thermal age, pulled cold as the slice cools.
     float u = mix(1.0, B.a, heat);
     colour += texture(lut, vec2(u, 0.5)).rgb * lutPeak * heat * (1.0 - B.a) * emissiveGain;

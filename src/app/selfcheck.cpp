@@ -332,7 +332,11 @@ int backlit(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq, SceneB
     };
     // Receivers as boxes on the 3840 x 2160 canvas. On the pad plate the
     // interior is every raised, shaded pixel in the box (not sky, water or
-    // flat concrete); the lid is its own sprite, so its box is used whole.
+    // flat concrete). For the moving lid, project the alpha mask into
+    // the same test box so we never count terrain behind the sprite.
+    const auto lidPose = scene->lid().pose(tick);
+    const QRectF lidBox = assets.plate("lid_open").box;
+    const QImage lidAlpha = assets.image("lid_open.albedo");
     struct Receiver { const char *name; QRect box; bool plate; };
     const double sx = hmm.width() / 3840.0, sy = hmm.height() / 2160.0;
     const QList<Receiver> receivers = {
@@ -375,6 +379,12 @@ int backlit(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq, SceneB
                     const ptm::V3 N{nx, -ny, -std::sqrt(std::max(0.0, 1.0 - nx * nx - ny * ny))};
                     const ptm::V3 ray{(x + 0.5) / sx - cam.principal().x(), (y + 0.5) / sy - cam.principal().y(), cam.focalPx()};
                     if (-N.dot(ray) / std::sqrt(ray.dot(ray)) < 0.866) continue;
+                } else {
+                    const QPointF uv = lidPose.openPlate.map({(x + 0.5) / sx, (y + 0.5) / sy}) - lidBox.topLeft();
+                    const int u = int(std::floor(uv.x() * lidAlpha.width() / lidBox.width()));
+                    const int v = int(std::floor(uv.y() * lidAlpha.height() / lidBox.height()));
+                    if (lidPose.wOpen < 1 || !lidAlpha.valid(u, v) || lidAlpha.pixelColor(u, v).alphaF() < 0.999f)
+                        continue;
                 }
                 px.emplace_back(x, y);
             }

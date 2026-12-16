@@ -26,6 +26,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 clipEllipse;    // cx, cy, rx, ry of the collar rim (canvas px)
     float clipOn;        // > 0.5: nothing shows below the rim's front arc
     float emissive;      // gain of the plate's own colour where its emissive map is set (0 = the map is not an emissive map)
+    float ambient;       // scale baked skylight independently of direct illumination
     float solid;         // 1 = the plate is a solid slab: a light behind its plane does not reach the visible face
 };
 layout(binding = 1) uniform sampler2D albedo;
@@ -69,7 +70,7 @@ void main()
     }
     if (c.a <= 0.0) { fragColor = vec4(0.0); return; }
 
-    vec3 colour = c.rgb;
+    vec3 colour = c.rgb * ambient;
     vec4 data = tap(hmm, uv);
     if (relight > 0.0) {
         vec4 nr = tap(nra, uv);

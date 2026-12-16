@@ -9,6 +9,7 @@
 //   px = principal + focal * (x / z, y / z)        in canvas pixels.
 #pragma once
 #include "cues.h"
+#include "gasmotion.h"
 #include <QList>
 #include <QPointF>
 #include <QRectF>
@@ -79,7 +80,7 @@ struct LidPose {
     double angleDeg = 0;
     M3 closedPlate;       // output px -> P03 px (top face)
     M3 openPlate;         // output px -> P04 px (underside)
-    M3 edgePlate;         // output px -> P05 px (fixed placement at the edge-on pose)
+    M3 edgePlate;         // output px -> P05 px (moving rim during the crossfade)
     double wClosed = 0, wOpen = 0, wEdge = 0;   // blend weights, sum <= 1
     QList<double> planeClosed, planeOpen;       // (n, d) in C for each plate's plane: n . x = d
     M3 normalClosed, normalOpen;                // plate normal (C, as stored) -> current C
@@ -96,16 +97,12 @@ public:
     double edgeOnDeg() const { return m_edgeOn; } // the opening angle at which the lid points at the camera
     V3 pivot() const { return m_pivot; }
     double openStopDeg() const { return m_openDeg; }
-    // P04 was rendered with the camera's sensor shifted so that the open lid
-    // sits in the middle of its plate (render_raw_plates_blender.py,
-    // centre_inventory). Given the plate's content box, this finds that shift
-    // (plate px minus stage px) so that pose() can undo it.
+    // P04 was centred for inventory. Recover its offset from the
+    // painted tab inside the tight plate bounds.
     void setOpenPlateBox(const QRectF &contentBoxPx);
-    QPointF openPlateShiftPx() const { return m_openShift; }
-    QRectF openOutlinePx() const;                 // the open lid's outline on the stage, from the model
     static constexpr double kHingeHeightM = 0.19; // hinge axis above the apron (plate rig)
     static constexpr double kTopHeightM = 0.33;   // closed lid top face
-    static constexpr double kEdgeBlendDeg = 20.0; // half-width of the P05 cross-blend
+    static constexpr double kEdgeBlendDeg = 23.0; // half-width of the P05 cross-blend
 private:
     const Timeline *m_t = nullptr;
     Camera m_cam;
@@ -114,7 +111,7 @@ private:
     double m_radius = 3.8;  // metres
     double m_edgeOn = 30, m_openDeg = 142.3;
     QRectF m_edgeRect;
-    QPointF m_openShift;    // plate px = stage px + shift, for P04
+    M3 m_openRegistration;  // registered stop pose -> P04 texels
 };
 
 // ---- Hull (cues C06..C12) --------------------------------------------------
@@ -179,6 +176,7 @@ struct SphereLight {
 };
 
 struct Puff {
+    gas::Channels motion{};
     QPointF posPx;             // centre, canvas px
     double sizePx = 0;         // billboard edge
     double rotation = 0;       // radians
@@ -209,8 +207,9 @@ private:
     V3 m_origin;
     int m_cells = 24, m_c09 = 0, m_c14 = 0, m_c14end = 0, m_lights = 6;
     enum Kind { Stem, Cap, Ground, Front };
-    struct Seed { double birth, side, rise, drift, size, rot, spin, ground, seed; int kind; };
+    struct Seed { double birth, side, rise, drift, size, rot, spin, seed; int kind; bool inner; };
     QList<Seed> m_seeds;
+    std::vector<gas::Motion> m_motion;
 };
 
 // ---- Shockwave ring and heat haze (CONTRACT 3.4) ----------------------------

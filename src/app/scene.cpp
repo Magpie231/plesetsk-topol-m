@@ -242,9 +242,11 @@ Lid::Lid(const Timeline &t, const Camera &cam, QPointF lidCentrePx, double lidHa
     : m_t(&t), m_cam(cam), m_edgeRect(edgeRectPx)
 {
     const Anchors &a = t.anchors();
-    const V3 ha = cam.onHeight(anchorPoint(a, "A02_lid_hinge_axis", "a"), kHingeHeightM);
-    const V3 hb = cam.onHeight(anchorPoint(a, "A02_lid_hinge_axis", "b"), kHingeHeightM);
-    m_pivot = (ha + hb) * 0.5;
+    const QPointF ha = anchorPoint(a, "A02_lid_hinge_axis", "a");
+    const QPointF hb = anchorPoint(a, "A02_lid_hinge_axis", "b");
+    // Register all three plates at the midpoint in *image* space. The
+    // perspective divide moves the midpoint if we average in world space.
+    m_pivot = cam.onHeight((ha + hb) * 0.5, kHingeHeightM);
     m_centre = cam.onHeight(lidCentrePx, kTopHeightM);
     m_radius = lidHalfWidthPx * cam.toCam(m_centre).z / cam.focalPx();
     m_openDeg = t.cue("C05").scalars.value("angle_deg", 142.3);
@@ -256,25 +258,19 @@ Lid::Lid(const Timeline &t, const Camera &cam, QPointF lidCentrePx, double lidHa
 
 double Lid::angleAt(double tick) const { return m_t->valueAt("angle_curve", tick); }
 
-QRectF Lid::openOutlinePx() const
-{
-    // The disc at the open stop: both faces' rims, projected.
-    const M3 open = M3::rotation(m_axis, rad(m_openDeg));
-    double x0 = 1e30, y0 = 1e30, x1 = -1e30, y1 = -1e30;
-    for (double h : {kHingeHeightM, kTopHeightM})
-        for (int i = 0; i < 96; ++i) {
-            const double a = 2.0 * M_PI * i / 96.0;
-            const V3 rim{m_centre.x + m_radius * std::cos(a), h, m_centre.z + m_radius * std::sin(a)};
-            const QPointF q = m_cam.project(m_pivot + open * (rim - m_pivot));
-            x0 = std::min(x0, q.x()); x1 = std::max(x1, q.x());
-            y0 = std::min(y0, q.y()); y1 = std::max(y1, q.y());
-        }
-    return QRectF(QPointF(x0, y0), QPointF(x1, y1));
-}
-
 void Lid::setOpenPlateBox(const QRectF &contentBoxPx)
 {
-    m_openShift = contentBoxPx.center() - openOutlinePx().center();
+    // Centre of the small attachment tab in P04's tight alpha bounds.
+    // Align the painted contact, independent of the asymmetric face outline.
+    const QPointF tab = contentBoxPx.topLeft() + QPointF(0.93 * contentBoxPx.width(), 0.91 * contentBoxPx.height());
+    // At S01 f0112 the upright silhouette extends about 22% further
+    // above the tab. Register the long and short axes of the artwork
+    // once in plate space, before the projective rotation.
+    const QPointF pivot = m_cam.project(m_pivot);
+    const double tilt = std::atan2(contentBoxPx.height(), contentBoxPx.width());
+    const M3 axes = M3::rotation({0, 0, 1}, tilt);
+    m_openRegistration = M3::translation(tab.x(), tab.y()) * axes * M3::scaling(1.0 / 1.22, 1.0 / 0.83)
+                         * axes.transposed() * M3::translation(-pivot.x(), -pivot.y());
 }
 
 LidPose Lid::pose(double tick) const
@@ -296,18 +292,16 @@ LidPose Lid::pose(double tick) const
     planeAt(kTopHeightM, M3::rotation(m_axis, rad(-p.angleDeg)), &p.closedPlate, &p.planeClosed, &p.normalClosed, 0);
     planeAt(kHingeHeightM, M3::rotation(m_axis, rad(m_openDeg - p.angleDeg)), &p.openPlate, &p.planeOpen,
             &p.normalOpen, m_openDeg);
-    // Stage px at the open pose -> P04's own px (the plate's sensor shift).
-    p.openPlate = M3::translation(m_openShift.x(), m_openShift.y()) * p.openPlate;
+    p.openPlate = m_openRegistration * p.openPlate;
 
-    // P05: the rim, placed once along the lid's projected extent at the
-    // edge-on pose. Its placement does not change with the angle.
-    const M3 edge = M3::rotation(m_axis, rad(m_edgeOn));
+    // Track the outer edge throughout the P05 blend. Its lower end
+    // stays registered to the same screen point as the P04 tab.
     const V3 mid{m_centre.x, 0.5 * (kTopHeightM + kHingeHeightM), m_centre.z};
-    const V3 c = m_pivot + edge * (mid - m_pivot);
+    const V3 c = m_pivot + cur * (mid - m_pivot);
     // Seen edge-on, the disc is a segment from the hinge side to the far
     // side, along the lid's own radial direction (P05's bottom is the hinge side).
-    const V3 radial = (edge * (mid - m_pivot)).normalized();
-    const QPointF farEnd = m_cam.project(c + radial * m_radius), nearEnd = m_cam.project(c - radial * m_radius);
+    const V3 radial = (cur * (mid - m_pivot)).normalized();
+    const QPointF farEnd = m_cam.project(c + radial * m_radius), nearEnd = m_cam.project(m_pivot);
     const QPointF top(m_edgeRect.center().x(), m_edgeRect.top()), bottom(m_edgeRect.center().x(), m_edgeRect.bottom());
     // Similarity (scale + rotation + translation) taking the plate segment to the canvas segment.
     const QPointF dp = bottom - top, dc = nearEnd - farEnd;
@@ -478,7 +472,9 @@ Plume::Plume(const Timeline &t, const Camera &cam, int cells) : m_t(&t), m_cam(c
         Seed s;
         s.kind = kinds[i];
         const int k = nth[s.kind]++;
-        s.ground = s.kind == Ground || s.kind == Front ? 1 : 0;
+        // The last ground pair overlaps the stem. Otherwise the two
+        // outward rolling banks leave an empty window down the middle.
+        s.inner = s.kind == Ground && k >= 4;
         s.birth = m_c09 + 3.0 * k + rng.range(0, 4);
         // Alternate sides so that the cloud is balanced whatever the seed.
         s.side = (k % 2 ? 1.0 : -1.0) * rng.range(0.45, 1.0);
@@ -489,6 +485,7 @@ Plume::Plume(const Timeline &t, const Camera &cam, int cells) : m_t(&t), m_cam(c
         s.spin = rng.range(-0.12, 0.12);
         s.seed = rng.next();
         m_seeds << s;
+        m_motion.emplace_back(s.seed, s.kind == Ground || s.kind == Front, (m_c14end - s.birth) / t.tickHz());
     }
 }
 
@@ -536,7 +533,8 @@ QList<Puff> Plume::puffs(double tick) const
     const double smoke = m_t->valueAt("smoke", tick);
     const double light = m_t->valueAt("light", tick);
     const double px = m_t->anchors().pxPerM;
-    for (const Seed &s : m_seeds) {
+    for (qsizetype index = 0; index < m_seeds.size(); ++index) {
+        const Seed &s = m_seeds[index];
         Puff p;
         const double age = tick - s.birth;                   // ticks
         if (age < 0 || smoke <= 0 || tick >= m_c14end) { out << p; continue; }
@@ -560,23 +558,32 @@ QList<Puff> Plume::puffs(double tick) const
             x = s.side * (2.6 + 7.5 * (1 - std::exp(-sec / 1.7)));
             y = 0.9 + 0.5 * std::fabs(s.drift) + 0.9 * grow;
             size = s.size * (5.6 + 3.0 * grow);
+            if (s.inner) {
+                x *= 1.0 - 0.86 * smooth(0.55, 2.35, sec);
+                y += (1.0 + s.drift) * smooth(0.3, 2.5, sec);
+            }
             break;
         default:        // Front: between the camera and the fire, low
             x = s.side * (3.4 + 4.5 * (1 - std::exp(-sec / 1.5)));
             y = -1.6 + 0.4 * s.drift + 0.5 * grow;
+            y += s.side * smooth(0.6, 2.1, sec);
             size = s.size * (7.4 + 3.4 * grow);
             break;
         }
         p.posPx = m_originPx + QPointF(x * px, -y * px);
         p.sizePx = size * px;                                // overdraw budget: see qa/phase07/REPORT.md
         p.rotation = s.rot + s.spin * sec;
+        p.motion = m_motion[index].at(sec);
         p.frame = std::min(double(m_cells - 1), sec * (m_cells - 1) / 6.0);   // the study spans about 6 s
         // Soot is opaque almost at once; the cue's smoke envelope only fades it in.
         // From C14 the envelope is the dissipation itself: the slice thins with it
         // (smoke.frag breaks a thinning slice up into wisps).
         p.alpha = tick < m_c14 ? smooth(0, 10, age) * std::min(1.0, smoke * 6.0) : smoke;
         const double near = std::exp(-sec / 1.1);
+        // At peak exposure the light shines through the foreground veil.
+        if (s.kind == Front) p.alpha *= 1.0 - 0.80 * smooth(0.65, 1.0, light);
         p.heat = light * near;
+        if (s.inner) p.heat += 0.45 * std::sqrt(light) * smooth(1.0, 2.2, sec);
         // Slices between the fire and the camera show their unlit side.
         p.lit = light * (0.45 + 0.55 * near) * (s.kind == Front ? 0.3 : 1.0);
         p.seed = s.seed;

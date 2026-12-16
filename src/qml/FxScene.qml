@@ -57,6 +57,7 @@ Item {
         x: p.rect.x * root.k; y: p.rect.y * root.k; width: p.rect.z * root.k; height: p.rect.w * root.k
         property size grid: root.st.grid
         property real frame: p.frame
+        property vector4d gasMotion: p.gasMotion
         property real cells: root.st.cells
         property real turn: p.rotation
         property real alpha: root.showFire ? p.alpha : 0

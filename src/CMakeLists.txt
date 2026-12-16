@@ -23,7 +23,7 @@ get_filename_component(PTM_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 add_library(ptmcore STATIC
     app/cues.cpp app/cues.h
     app/audio.cpp app/audio.h
-    app/scene.cpp app/scene.h
+    app/scene.cpp app/scene.h app/gasmotion.h
     app/assets.cpp app/assets.h
     app/noise.cpp app/noise.h)
 target_link_libraries(ptmcore PUBLIC Qt6::Core Qt6::Gui yaml-cpp::yaml-cpp)
