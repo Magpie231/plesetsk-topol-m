@@ -21,8 +21,21 @@ static const char *formatName(QRhiSwapChain::Format f)
 }
 
 Surfaces::Surfaces(QQmlEngine *engine, Sequence *seq, const SurfaceOptions &opt, QObject *parent)
-    : QObject(parent), m_engine(engine), m_seq(seq), m_opt(opt)
+    : QObject(parent), m_engine(engine), m_seq(seq), m_opt(opt), m_frameTick(seq->tick())
 {
+    // Render threads must not read the GUI thread's mutable Sequence.
+    connect(seq, &Sequence::tickChanged, this, [this] {
+        m_frameTick.store(m_seq->tick(), std::memory_order_relaxed);
+    });
+}
+
+Surfaces::~Surfaces()
+{
+    // The views have no parent. Stop their render threads before the
+    // frameSwapped callbacks lose access to m_counts and m_countLock.
+    qDeleteAll(m_sides);
+    delete m_overlay;
+    delete m_widget;
 }
 
 QPointF Surfaces::innerEdge(const QRect &hero, const QRect &side)
@@ -82,7 +95,7 @@ QQuickView *Surfaces::makeView(QScreen *screen, const QString &scope, bool overl
         Count &c = m_counts[view];
         ++c.total;
         if (c.live) {
-            if (c.lastNs && now - c.lastNs > c.maxGapNs) { c.maxGapNs = now - c.lastNs; c.maxGapTick = m_seq->tick(); }
+            if (c.lastNs && now - c.lastNs > c.maxGapNs) { c.maxGapNs = now - c.lastNs; c.maxGapTick = m_frameTick.load(std::memory_order_relaxed); }
             c.lastNs = now;
         } else if (c.settle > 0) {
             --c.settle;                 // the frames that draw the dormant state itself

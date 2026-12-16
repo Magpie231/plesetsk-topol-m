@@ -8,6 +8,7 @@
 #include <QQmlEngine>
 #include <QQuickView>
 #include <QScreen>
+#include <atomic>
 
 struct SurfaceOptions {
     QString heroOutput;        // from anchors.canvas.output unless overridden
@@ -25,6 +26,7 @@ class Surfaces : public QObject {
     Q_OBJECT
 public:
     Surfaces(QQmlEngine *engine, Sequence *seq, const SurfaceOptions &opt, QObject *parent = nullptr);
+    ~Surfaces() override;
     bool create();             // false if the hero output is missing
 
     // Unit vector pointing from the edge of `side` that faces `hero` into `side`.
@@ -52,6 +54,7 @@ private:
     QHash<QQuickView *, bool> m_reported;
     struct Count { QString role; bool live = true; qint64 total = 0, dormant = 0, lastNs = 0, maxGapNs = 0; int settle = 0, maxGapTick = 0; };
     QHash<QQuickView *, Count> m_counts;
+    std::atomic<int> m_frameTick{0};
     mutable QMutex m_countLock;   // frameSwapped arrives on each window's render thread
     void setLive(QQuickView *view, bool live);
 };
