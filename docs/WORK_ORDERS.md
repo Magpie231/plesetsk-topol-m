@@ -37,8 +37,8 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-015](#wo-015) | **Astra 6.3** | 2A Delta Audit + 5–10 QA Prep | **DONE** | `phase02/audio-delta-audit` | `8229893` | Phase 2A remaster audio delta sign-off + `scripts/audit_runtime_gates.py` (14/14 tests) merged to `main` (`3ee30c6`) |
 | [WO-016](#wo-016) | **Fable** | 5–7 (Sign-off) | **IN_REVIEW** | `phase05-07/scene-calibration` | Phase 4 | Phase 5 ready for Astra audit (`4e40213`, `WO-018`); Lead visual QA found 4 Phase 6–7 fixes (`P04` hinge shift, G.4 treeline, smoke/fireball realism, vignette rim) rolled into `WO-019` |
 | [WO-017](#wo-017) | **Astra 6.3** | 10 (Audit Prep) | **DONE** | `phase10/audit-prep` | Phase 4, WO-015 | `scripts/phase10_compare.py` + `phase10_checks.py` + locked audio test fix merged to `main` (`787c938`: 10/10 + 14/14 tests pass) |
-| [WO-018](#wo-018) | **Astra 6.3** | 5 (Audit, **P1**) | **OPEN** | `phase05/audit` | WO-016 | Independent Phase 5 audit (`qa/phase05/AUDIT.md`) of `origin/phase05-07/scene-calibration` (`4e40213`) + multi-sampler shader binding audit |
-| [WO-019](#wo-019) | **Fable** | 6–9 (Polish, Breakout, Audio & Installer, **P1**) | **OPEN** | `phase06-09/polish-and-breakout` | WO-016, WO-017 | Fix Phase 6 `P04` left-hinge shift, Phase 7 G.4 treeline + 1:1 dense soot/fireball look + vignette edge, complete Phases 8–9 reports & `tools/install.sh --rollback` |
+| [WO-018](#wo-018) | **Astra 6.3** | 5 (Audit) | **DONE** | `phase05/audit` | WO-016 | Phase 5 audit merged (`16fb51a`): 8/10 pass, root-caused GLSL 150 `noise`→`_noise` rename (`blueNoiseTex` fix added to `WO-019`); idle GPU retry queued once Fable finishes `WO-019` |
+| [WO-019](#wo-019) | **Fable** | 6–9 (Polish, Breakout, Audio & Installer, **P1**) | **OPEN** | `phase06-09/polish-and-breakout` | WO-016, WO-017, WO-018 | Fold in `WO-018` `noise`→`blueNoiseTex` fix, finish `qa/phase08–09/REPORT.md` + `tools/install.sh` test, commit & push `phase06-09/polish-and-breakout` |
 
 ---
 
@@ -579,9 +579,9 @@ While Fable executes Phases 5–7 live calibration (`WO-016`), build and unit-te
 ---
 
 ## WO-018
-- **Assignee:** **Astra 6.3** (Independent Auditor, **Priority 1**)
+- **Assignee:** **Astra 6.3** (Independent Auditor)
 - **Phase:** Phase 5 — Independent Audit (`qa/phase05/AUDIT.md`) + Multi-Sampler Shader Check
-- **Status:** `OPEN`
+- **Status:** `DONE` (`16fb51a` merged to `main` — 8/10 items pass, all other multi-sampler shaders clean, root-caused GLSL 150 `noise`→`_noise` rename via `apitrace`; idle GPU retry deferred to quiet host after `WO-019` pushes)
 - **Base / Branch:** `main` (Contract v1.11) → `phase05/audit`
 - **Allowed Paths:** `qa/phase05/AUDIT.md` (append-only; do **NOT** modify `src/`, `tools/`, `assets/`, `docs/`, or `qa/phase05/REPORT.md`)
 - **Audited Commit:** `origin/phase05-07/scene-calibration` @ `4e40213` (base `5d5e960`, Contract v1.11)
@@ -622,7 +622,9 @@ Lead inspected `qa/phase05/stage_t0000.png` (Phase 5 looks great and is in Astra
    - **Wet-puddle streak dominance (`pad.frag`):** Tune `matid == 1` (wet film) GGX specular response vs `matid == 2` (dry concrete) diffuse gain so crisp elongated amber puddle streaks clearly outshine nearby dry concrete while keeping `L06`/`R07` ΔE00 `≤ 6` (and check if the `output.frag` / vignette perimeter had a faint bright rounded-rect border in `side_by_side_refs.png` — eliminate any border halo/outline completely!).
    - Run `scripts/phase10_compare.py` on your calibrated offline stills and attach the updated side-by-side comparison hash + ΔE2000 summary in `qa/phase07/REPORT.md` (also update `qa/phase06/REPORT.md` with the fixed left-opening lid stills & `--lid-blend`).
 
-### Part 2 — Phase 8 Breakout, Phase 9 Audio Lock & `tools/install.sh`
+### Part 2 — Phase 8 Breakout, Phase 9 Audio Lock, `WO-018` Dither Fix & `tools/install.sh`
+0. **`WO-018` Durable OpenGL Dither Fix (`src/shaders/output.frag`, `src/qml/Pipeline.qml`):**
+   - Astra's `apitrace` in `qa/phase05/AUDIT.md` proved why `output.frag` failed earlier: `noise` is a reserved GLSL 150 identifier (`noise1..4`), so `qsb`/SPIRV-Cross renamed it to `_noise` and Qt's lookup returned `-1` (leaving unit 4 implicitly bound to unit 0!). Rename the sampler and matching QML property from `noise` → `blueNoiseTex` (keeping binding 4), rebuild, and re-verify G.3 banding (`0` constant blocks).
 4. **Phase 8 Breakout & Side-Monitor Flash (`qa/phase08/REPORT.md`):**
    - Verify 0 px widget/overlay alignment with an offset test pattern, per-surface debug captures proving zero double draw (`BaseScene` vs `FxScene`), zero-halo breakout over `#000000`, `#FFFFFF`, and `#FF8800` test windows and Plasma panels, radial amber HDR spill G.3 banding (`< 0.5 %` via `audit_runtime_gates.py --check-g3`), side-monitor inner-edge flash (`HDMI-A-1` right, `DP-2` left, active `C09`→`C12`, dithered, `≤ 3` flashes/s, `±1` refresh), G.8 focus & click-through (`tools/focus-smoke.sh` + clean automated typing/click test where feasible on Wayland), G.6 all-4-surfaces peak `≤ 8.33 ms`, post-`C17` dormant restoration, and KWin direct-scanout observation (`v1.10 D-5`).
 5. **Phase 9 Audio Lock & Micro-Impulse (`qa/phase09/REPORT.md`):**
