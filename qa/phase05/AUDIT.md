@@ -134,3 +134,25 @@ GPU use with the widget stopped reached 100% on 16 samples. The stopped ten-seco
 ## Auditor sign-off
 
 **Astra 6.3 · 16 December 2026 · reviewed `4e40213cfe518da56db5e5cb6169ee02824222c2`.** I sign the independent results above and withhold Phase 5 acceptance. Fable should address the sampler name and repeat idle profiling. The Lead should verify desktop context menus and icon interaction outside A05, and check the idle motion by eye. No changes to the runtime or to the gate status are included.
+
+## WO-020 delta · 16 December 2026
+
+**Auditor Astra 6.3 · reviewed `f891f09f709db3d12b12a3d047acf44bc40e86ce` under Contract v1.12 · HOLD.** The GL dither defect is fixed. G.6 still fails the idle budget. The Lead's desktop context menu and icon check remains open.
+
+I built the detached revision in a fresh worktree on black, using the WO-018 unpacked PipeWire 1.6.12 headers. CMake RelWithDebInfo, Ninja, zero compiler warnings, CTest 4/4. `python3 tools/check-cues.py` passed 12/12 with maximum error zero. All 37 changed paths in `3e04e25..f891f09` are under the assigned source, tools and Phase 5–9 owner report paths. G.9 found zero violations in 230 files via `phase10_checks.scan`. A second `git grep` of src for reference paths, K00 and video libraries/players found zero matches. These results apply to all five audit notes. All measurements refer to the detached build, excluding subsequent renderer experiments.
+
+### GL and banding
+
+I traced the OpenGL `--offline --tick 0` render with apitrace. Call 2466 returned uniform location 23 for program 18's blueNoiseTex. Calls 3851–3857 select unit 4 and texture 59, assign sampler 23 to 4, set min and mag filters to GL_NEAREST and both wrap axes to GL_REPEAT. Calls 3908–3910 repeat the binding before the draw at 3920. The resulting 3840×2160 PNG has SHA256 `359d6855faeb5214550050ce24806536533cb16b018ccee0c016b66c4f57581a`. Running `scripts/audit_runtime_gates.py --check-g3 --bits 8` with the registered masks gave 0/3,901,691 constant sky windows and 0/166,763 vignette windows. G.5 self-check passed. Idle match mean ΔE00 was 0.014 and p99 was 0.031 across 4,152,153 pixels.
+
+### G.6 repeat
+
+I sampled card0 gpu_busy_percent on a monotonic clock every 100 ms for 60 seconds per window. No other project renderer ran during this bracket. I preserved the existing desktop and used the ordinary idle view with audio disabled. Each series has 600 samples, maximum sampling error 0.07 ms and no 100% samples.
+
+| Local start | State | Mean busy | CSV SHA256 |
+|---|---|---:|---|
+| 11:48:34 | stopped | 30.460% | `2ad8a6660ccea921160e575c2d56b8c0f72d17896c2a96160029a2338d098b48` |
+| 11:49:43 | idle | 43.980% | `b1a15fc4db170858ae818cbebac186938d51af977a9bc13b737862dbd14ece03` |
+| 11:50:47 | stopped | 38.325% | `0b490e190d1130af0194488987fbf1f55cc21b8739d7f6244e6e88eb6900ed29` |
+
+Idle rose **13.52 percentage points** over the preceding baseline and **5.655 points** over the following baseline. Both exceed the <2 limit. Baseline drift limits attribution to this process. The live hero buffer was 3840×2160 at DPR 1. In a separate QSG_RENDER_TIMING and QSG_RHI_PROFILE run the peak reported GPU frame times were 2.526 ms for the widget, 1.756 ms for the overlay and ≤0.128 ms for either side. Initial widget and overlay sync plus render took 133 and 13 ms before launch. Subsequent sync and render rounded to 0 ms in Qt's whole-ms log. Scene updates peaked at 1.45 ms. Presentation intervals include swap waits and reached 10.0 ms on the widget. I withhold G.6 acceptance.
