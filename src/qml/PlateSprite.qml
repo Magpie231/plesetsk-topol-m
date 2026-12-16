@@ -16,6 +16,7 @@ ShaderEffect {
     property var nra
     property var hmm
     property real emissive: 0
+    property real solid: 0                // 1: a solid slab, see sprite.frag
 
     readonly property vector4d r: s.rect
     x: r.x * k; y: r.y * k; width: r.z * k; height: r.w * k

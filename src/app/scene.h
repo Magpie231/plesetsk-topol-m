@@ -96,6 +96,13 @@ public:
     double edgeOnDeg() const { return m_edgeOn; } // the opening angle at which the lid points at the camera
     V3 pivot() const { return m_pivot; }
     double openStopDeg() const { return m_openDeg; }
+    // P04 was rendered with the camera's sensor shifted so that the open lid
+    // sits in the middle of its plate (render_raw_plates_blender.py,
+    // centre_inventory). Given the plate's content box, this finds that shift
+    // (plate px minus stage px) so that pose() can undo it.
+    void setOpenPlateBox(const QRectF &contentBoxPx);
+    QPointF openPlateShiftPx() const { return m_openShift; }
+    QRectF openOutlinePx() const;                 // the open lid's outline on the stage, from the model
     static constexpr double kHingeHeightM = 0.19; // hinge axis above the apron (plate rig)
     static constexpr double kTopHeightM = 0.33;   // closed lid top face
     static constexpr double kEdgeBlendDeg = 20.0; // half-width of the P05 cross-blend
@@ -107,6 +114,7 @@ private:
     double m_radius = 3.8;  // metres
     double m_edgeOn = 30, m_openDeg = 142.3;
     QRectF m_edgeRect;
+    QPointF m_openShift;    // plate px = stage px + shift, for P04
 };
 
 // ---- Hull (cues C06..C12) --------------------------------------------------
@@ -185,7 +193,8 @@ class Plume {
 public:
     Plume() = default;
     Plume(const Timeline &t, const Camera &cam, int cells = 24);
-    static constexpr int kPuffs = 30;
+    static constexpr int kPuffs = 18;
+    static constexpr int kFrontPuffs = 3;         // the last ones: drawn over the fireball
     QList<Puff> puffs(double tick) const;         // always kPuffs entries; alpha 0 = unused
     SphereLight emitter(double tick) const;       // the fireball
     QList<SphereLight> plumeLights(double tick) const;   // <= 8 along the plume axis
@@ -198,8 +207,9 @@ private:
     Camera m_cam;
     QPointF m_originPx;
     V3 m_origin;
-    int m_cells = 24, m_c09 = 0, m_c14end = 0, m_lights = 6;
-    struct Seed { double birth, side, rise, drift, size, rot, spin, ground, seed; };
+    int m_cells = 24, m_c09 = 0, m_c14 = 0, m_c14end = 0, m_lights = 6;
+    enum Kind { Stem, Cap, Ground, Front };
+    struct Seed { double birth, side, rise, drift, size, rot, spin, ground, seed; int kind; };
     QList<Seed> m_seeds;
 };
 

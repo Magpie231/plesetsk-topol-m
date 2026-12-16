@@ -336,12 +336,13 @@ int backlit(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq, SceneB
     struct Receiver { const char *name; QRect box; bool plate; };
     const double sx = hmm.width() / 3840.0, sy = hmm.height() / 2160.0;
     const QList<Receiver> receivers = {
-        {"mast (left)", QRect(20, 80, 160, 1240), true},
+        {"mast (left)", QRect(20, 80, 160, 900), true},      // above the open lid, which now swings over it
         {"mast (right)", QRect(3660, 80, 180, 1240), true},
         {"treeline", QRect(2800, 960, 800, 200), true},
         {"vent dome", QRect(2340, 1640, 140, 120), true},
-        {"lid underside", QRect(1800, 760, 560, 400), false},
+        {"open lid", QRect(250, 1250, 450, 320), false},
     };
+    std::printf("backlit: treeline bound %.1f m ahead of the camera\n", scene->treelineAheadM());
     scene->setLightOverride(true, {0, 0, 1}, 0.0);
     const FloatFrame dark = r.render();
     if (!dark.valid()) return 3;
@@ -349,8 +350,8 @@ int backlit(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq, SceneB
     for (const Receiver &rv : receivers) {
         const QRect b(int(rv.box.x() * sx), int(rv.box.y() * sy), int(rv.box.width() * sx), int(rv.box.height() * sy));
         // Camera-facing interior: on the pad plate, the pixels of the box's
-        // commonest raised material whose normal points at the viewer within
-        // 30 degrees. Rims, top faces and neighbouring objects are left out:
+        // commonest raised material whose normal is within 30 degrees of the
+        // line back to the viewer. Rims, top faces and neighbouring objects are left out:
         // those may be lit from behind.
         std::vector<std::pair<int, int>> px;
         int common = 3;
@@ -368,15 +369,23 @@ int backlit(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq, SceneB
                 if (rv.plate) {
                     const auto *n = reinterpret_cast<const qfloat16 *>(nra.constScanLine(y)) + x * 4;
                     const double nx = float(n[0]), ny = float(n[1]);
-                    if (matid(x, y) != common || height(x, y) < 0.3 || nx * nx + ny * ny > 0.25) continue;
+                    if (matid(x, y) != common || height(x, y) < 0.3) continue;
+                    // Facing the viewer along this pixel's own line of sight
+                    // (the masts stand 40 degrees off the optical axis).
+                    const ptm::V3 N{nx, -ny, -std::sqrt(std::max(0.0, 1.0 - nx * nx - ny * ny))};
+                    const ptm::V3 ray{(x + 0.5) / sx - cam.principal().x(), (y + 0.5) / sy - cam.principal().y(), cam.focalPx()};
+                    if (-N.dot(ray) / std::sqrt(ray.dot(ray)) < 0.866) continue;
                 }
                 px.emplace_back(x, y);
             }
         if (px.empty()) { std::printf("backlit %s: FAIL no interior pixels\n", rv.name); rc = 1; continue; }
         const auto &mid = px[px.size() / 2];
         const QPointF c(mid.first / sx, mid.second / sy);
-        const ptm::V3 at = rv.plate ? cam.onHeight(c, height(mid.first, mid.second))
-                                    : scene->lid().pivot() + ptm::V3{0, 3.0, 0};
+        ptm::V3 at = rv.plate ? cam.onHeight(c, height(mid.first, mid.second))
+                              : cam.onDepth(c, scene->lid().pivot().z);     // the open lid stands over its hinge
+        // Foliage is bounded to the treeline's distance, as pad.frag bounds it.
+        if (rv.plate && common == 8 && scene->treelineAheadM() > 0 && (at.z > scene->treelineAheadM() || at.z <= 0))
+            at = cam.onDepth(c, scene->treelineAheadM());
         const ptm::V3 p = cam.toCam(at);
         const double dist = std::sqrt(p.dot(p));
         // Behind it on the same line of sight. "Behind" has to hold for the
@@ -391,7 +400,12 @@ int backlit(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq, SceneB
             }
         else { hLo = 0; hHi = 2 * 3.8; }
         const double across = std::max(0.5 * (hHi - hLo), 0.5 * rv.box.width() * dist / cam.focalPx());
-        const double off = std::max(radius + 2.0, 2.0 * across);
+        // The interior is every facet within 30 degrees of facing the viewer.
+        // For the whole light to be behind each of them, the sphere must lie
+        // below the facet's horizon even for the most tilted facet at the
+        // receiver's edge: asin(radius / off) <= 60 deg - atan(across / off).
+        double off = std::max(radius + 2.0, 2.0 * across);
+        while (off < 400.0 && std::asin(std::min(radius / off, 1.0)) > M_PI / 3.0 - std::atan(across / off) - 0.035) off += 0.5;
         const ptm::V3 behind = p * ((dist + off) / dist);
         if (rv.plate && qEnvironmentVariableIsSet("PTM_BACKLIT_DEBUG")) {
             std::vector<double> ds;
@@ -418,12 +432,36 @@ int backlit(QQmlEngine *engine, const ptm::Assets &assets, Sequence *seq, SceneB
             lit.writeExr(dir + "/backlit_" + QString(rv.name).remove(' ').remove('(').remove(')') + ".exr");
             dark.writeExr(dir + "/backlit_dark.exr");
         }
+        if (rv.plate && qEnvironmentVariableIsSet("PTM_BACKLIT_DEBUG")) {
+            std::vector<std::pair<double, size_t>> gain;
+            double total = 0;
+            for (size_t i = 0; i < px.size(); ++i) {
+                const size_t o = (size_t(px[i].second) * hmm.width() + px[i].first) * 4;
+                const double g = lum(lit.rgba.data() + o) - lum(dark.rgba.data() + o);
+                gain.emplace_back(g, i); total += g;
+            }
+            std::sort(gain.rbegin(), gain.rend());
+            double acc = 0; size_t k = 0;
+            while (k < gain.size() && acc < 0.9 * total) acc += gain[k++].first;
+            std::printf("  %s: 90 %% of the brightening comes from %zu of %zu pixels\n", rv.name, k, px.size());
+            for (size_t j = 0; j < std::min<size_t>(6, gain.size()); ++j) {
+                const auto &q = px[gain[j].second];
+                const auto *n = reinterpret_cast<const qfloat16 *>(nra.constScanLine(q.second)) + q.first * 4;
+                const double h = height(q.first, q.second);
+                const ptm::V3 P = cam.toCam(cam.onHeight(QPointF((q.first + 0.5) / sx, (q.second + 0.5) / sy), h));
+                const double nx = float(n[0]), ny = float(n[1]), nz = std::sqrt(std::max(0.0, 1 - nx * nx - ny * ny));
+                const ptm::V3 N{nx, -ny, -nz};
+                ptm::V3 L = behind - P; const double d = std::sqrt(L.dot(L)); L = L * (1.0 / d);
+                std::printf("    px %d,%d gain %.4f (dark %.4f) n=(%.2f,%.2f) rough %.2f h=%.2f m, P=(%.1f,%.1f,%.1f), light at %.1f m, N.L %.3f\n", q.first, q.second,
+                            gain[j].first, lum(dark.rgba.data() + (size_t(q.second) * hmm.width() + q.first) * 4), nx, ny, double(float(n[2])), h, P.x, P.y, P.z, d, N.dot(L));
+            }
+        }
         const double m0 = mean(dark), m1 = mean(direct), m2 = mean(lit);
         const double rise = m0 > 0 ? (m2 - m0) / m0 : 1e9;
         const bool pass = rise <= 0.10;
-        std::printf("backlit tick %d, %-14s material %d, %zu interior pixels, receiver %.1f m from the camera, light %.1f m: unlit mean %.4f, "
+        std::printf("backlit tick %d, %-14s material %d, %zu interior pixels, receiver %.1f m from the camera, light (radius %.1f m) %.1f m: unlit mean %.4f, "
                     "direct term alone %+.2f %%, with the apron bounce %+.2f %% (limit 10 %%) %s\n", tick, rv.name, common, px.size(), dist,
-                    dist + off, m0, m0 > 0 ? (m1 - m0) / m0 * 100.0 : 0.0, rise * 100.0, pass ? "PASS" : "FAIL");
+                    radius, dist + off, m0, m0 > 0 ? (m1 - m0) / m0 * 100.0 : 0.0, rise * 100.0, pass ? "PASS" : "FAIL");
         if (!pass) rc = 1;
     }
     scene->setLightOverride(false);

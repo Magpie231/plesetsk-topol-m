@@ -10,6 +10,8 @@ Item {
     property int encoding: 0
     property int transformMode: 0
     property bool testPattern: false
+    property bool alignMarks: false
+    property point alignOffset: Qt.point(0, 0)
     // Set from C++: true from C00 to C17.
     property bool live: false
     // While dormant nothing below may change, or the window would redraw.
@@ -26,7 +28,8 @@ Item {
         keepBloom: true
         bloomK: root.live ? seq.bloomK : 0
         veil: root.live ? seq.veil : 0
-        Loader { anchors.fill: parent; active: scene.ready && !root.testPattern; source: "FxScene.qml" }
+        Loader { anchors.fill: parent; active: scene.ready && !root.testPattern && !root.alignMarks; source: "FxScene.qml" }
+        Loader { anchors.fill: parent; active: root.alignMarks; sourceComponent: AlignMarks { colour: "#ff00ff"; offset: root.alignOffset } }
         TestScene {
             anchors.fill: parent
             visible: root.testPattern

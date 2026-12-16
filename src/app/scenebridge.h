@@ -51,6 +51,7 @@ public:
     const ptm::Hull &hull() const { return m_hull; }
     const ptm::Sabots &sabots() const { return m_sabots; }
     const ptm::Camera &camera() const { return m_cam; }
+    double treelineAheadM() const { return m_treeZ; }
     // Gate G.4, runtime half: replace every light by one emitter-sized sphere
     // at this camera-space position (intensity 1 = the emitter at C10).
     void setLightOverride(bool on, const ptm::V3 &posCam = {}, double intensity = 1.0, bool bounce = true);
@@ -99,5 +100,6 @@ private:
     ptm::V3 m_lightOverridePos;
     double m_lightOverrideIntensity = 1;
     QVector3D m_fogColour;
+    double m_treeZ = 0;     // m ahead of the camera; 0 = not known
     qint64 m_costSumNs = 0;
 };

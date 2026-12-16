@@ -256,6 +256,27 @@ Lid::Lid(const Timeline &t, const Camera &cam, QPointF lidCentrePx, double lidHa
 
 double Lid::angleAt(double tick) const { return m_t->valueAt("angle_curve", tick); }
 
+QRectF Lid::openOutlinePx() const
+{
+    // The disc at the open stop: both faces' rims, projected.
+    const M3 open = M3::rotation(m_axis, rad(m_openDeg));
+    double x0 = 1e30, y0 = 1e30, x1 = -1e30, y1 = -1e30;
+    for (double h : {kHingeHeightM, kTopHeightM})
+        for (int i = 0; i < 96; ++i) {
+            const double a = 2.0 * M_PI * i / 96.0;
+            const V3 rim{m_centre.x + m_radius * std::cos(a), h, m_centre.z + m_radius * std::sin(a)};
+            const QPointF q = m_cam.project(m_pivot + open * (rim - m_pivot));
+            x0 = std::min(x0, q.x()); x1 = std::max(x1, q.x());
+            y0 = std::min(y0, q.y()); y1 = std::max(y1, q.y());
+        }
+    return QRectF(QPointF(x0, y0), QPointF(x1, y1));
+}
+
+void Lid::setOpenPlateBox(const QRectF &contentBoxPx)
+{
+    m_openShift = contentBoxPx.center() - openOutlinePx().center();
+}
+
 LidPose Lid::pose(double tick) const
 {
     LidPose p;
@@ -275,6 +296,8 @@ LidPose Lid::pose(double tick) const
     planeAt(kTopHeightM, M3::rotation(m_axis, rad(-p.angleDeg)), &p.closedPlate, &p.planeClosed, &p.normalClosed, 0);
     planeAt(kHingeHeightM, M3::rotation(m_axis, rad(m_openDeg - p.angleDeg)), &p.openPlate, &p.planeOpen,
             &p.normalOpen, m_openDeg);
+    // Stage px at the open pose -> P04's own px (the plate's sensor shift).
+    p.openPlate = M3::translation(m_openShift.x(), m_openShift.y()) * p.openPlate;
 
     // P05: the rim, placed once along the lid's projected extent at the
     // edge-on pose. Its placement does not change with the angle.
@@ -441,19 +464,29 @@ Plume::Plume(const Timeline &t, const Camera &cam, int cells) : m_t(&t), m_cam(c
     m_origin = cam.onDepth(m_originPx, depth);
     m_c09 = t.cue("C09").tick;
     const Cue &c14 = t.cue("C14");
+    m_c14 = c14.tick;
     m_c14end = c14.tick + c14.durTicks;
     m_lights = std::clamp(int(t.cue("C11").scalars.value("plume_lights", 6)), 0, 8);
+    // Eighteen slices in four groups, drawn in this order (far to near):
+    // the stem over the collar, the mushrooming cap, the ground cloud rolling
+    // out along the apron, and the billows that stand in front of the fire.
     Rng rng(t.seed("smoke"));
+    static const int kinds[kPuffs] = {Stem, Stem, Stem, Stem, Cap, Cap, Cap, Cap, Cap, Ground, Ground, Ground, Ground, Ground, Ground,
+                                      Front, Front, Front};
+    int nth[4] = {0, 0, 0, 0};
     for (int i = 0; i < kPuffs; ++i) {
         Seed s;
-        s.ground = i % 3 == 0 ? 1 : 0;                       // every third puff hugs the apron
-        s.birth = m_c09 + 6.0 * i + rng.range(0, 6);
-        s.side = rng.range(-1, 1);
-        s.rise = rng.range(0.75, 1.25);
+        s.kind = kinds[i];
+        const int k = nth[s.kind]++;
+        s.ground = s.kind == Ground || s.kind == Front ? 1 : 0;
+        s.birth = m_c09 + 3.0 * k + rng.range(0, 4);
+        // Alternate sides so that the cloud is balanced whatever the seed.
+        s.side = (k % 2 ? 1.0 : -1.0) * rng.range(0.45, 1.0);
+        s.rise = rng.range(0.8, 1.2);
         s.drift = rng.range(-1, 1);
-        s.size = rng.range(0.8, 1.25);
+        s.size = rng.range(0.85, 1.2);
         s.rot = rng.range(0, 2 * kPi);
-        s.spin = rng.range(-0.25, 0.25);
+        s.spin = rng.range(-0.12, 0.12);
         s.seed = rng.next();
         m_seeds << s;
     }
@@ -509,23 +542,43 @@ QList<Puff> Plume::puffs(double tick) const
         if (age < 0 || smoke <= 0 || tick >= m_c14end) { out << p; continue; }
         const double sec = age / m_t->tickHz();
         const double grow = std::sqrt(std::min(sec, 9.0) + 0.05);
-        if (s.ground > 0.5) {
-            // Collar smoke rolling out along the apron.
-            const double reach = 5.5 * px * (1 - std::exp(-sec / 2.2));
-            p.posPx = m_originPx + QPointF(s.side * reach, 0.10 * px + 0.25 * px * std::fabs(s.drift) - 0.4 * px * grow);
-            p.sizePx = s.size * px * (2.4 + 1.3 * grow);
-        } else {
-            // The column: fast at first, slowing as it entrains air.
-            const double rise = s.rise * px * 13.0 * (1 - std::exp(-sec / 1.6)) + s.rise * px * 1.6 * sec;
-            p.posPx = m_originPx + QPointF(s.drift * px * (0.5 + 0.9 * grow), -rise);
-            p.sizePx = s.size * px * (2.2 + 1.6 * grow);     // overdraw budget: see qa/phase05/PREP_SHADERS.md
+        // Metres from the ignition origin: x to the right, y up. Sizes are the
+        // slice's edge; the cloud inside fills about two thirds of it.
+        double x = 0, y = 0, size = 1;
+        switch (s.kind) {
+        case Stem:      // over the collar, climbing slowly
+            x = s.drift * (0.8 + 0.9 * grow);
+            y = 2.6 + s.rise * (3.6 * (1 - std::exp(-sec / 1.0)) + 0.35 * sec);
+            size = s.size * (6.8 + 2.4 * grow);
+            break;
+        case Cap:       // fast at first, slowing as it entrains air, and spreading
+            x = s.side * (1.4 + 2.6 * grow);
+            y = 4.6 + s.rise * (5.4 * (1 - std::exp(-sec / 0.8)) + 0.5 * sec);
+            size = s.size * (8.4 + 3.6 * grow);
+            break;
+        case Ground:    // rolling out along the apron, to both sides
+            x = s.side * (2.6 + 7.5 * (1 - std::exp(-sec / 1.7)));
+            y = 0.9 + 0.5 * std::fabs(s.drift) + 0.9 * grow;
+            size = s.size * (5.6 + 3.0 * grow);
+            break;
+        default:        // Front: between the camera and the fire, low
+            x = s.side * (3.4 + 4.5 * (1 - std::exp(-sec / 1.5)));
+            y = -1.6 + 0.4 * s.drift + 0.5 * grow;
+            size = s.size * (7.4 + 3.4 * grow);
+            break;
         }
+        p.posPx = m_originPx + QPointF(x * px, -y * px);
+        p.sizePx = size * px;                                // overdraw budget: see qa/phase07/REPORT.md
         p.rotation = s.rot + s.spin * sec;
         p.frame = std::min(double(m_cells - 1), sec * (m_cells - 1) / 6.0);   // the study spans about 6 s
-        p.alpha = smooth(0, 18, age) * std::min(1.0, smoke * 1.35) * (s.ground > 0.5 ? 0.80 : 0.92);
+        // Soot is opaque almost at once; the cue's smoke envelope only fades it in.
+        // From C14 the envelope is the dissipation itself: the slice thins with it
+        // (smoke.frag breaks a thinning slice up into wisps).
+        p.alpha = tick < m_c14 ? smooth(0, 10, age) * std::min(1.0, smoke * 6.0) : smoke;
         const double near = std::exp(-sec / 1.1);
         p.heat = light * near;
-        p.lit = light * (0.35 + 0.65 * near);
+        // Slices between the fire and the camera show their unlit side.
+        p.lit = light * (0.45 + 0.55 * near) * (s.kind == Front ? 0.3 : 1.0);
         p.seed = s.seed;
         out << p;
     }

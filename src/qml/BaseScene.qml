@@ -97,6 +97,7 @@ Item {
         property var shadow: shadowPass
         property var bounce: apron32
         property var curl: curlT
+        property real treeZ: root.st.treeZ
         visible: root.showPad          // offline checks only; always shown on a surface
         fragmentShader: "qrc:/shaders/pad.frag.qsb"
     }
@@ -109,9 +110,9 @@ Item {
     RawTexture { id: leA; source: "asset:lid_edge.albedo" } RawTexture { id: leN; source: "asset:lid_edge.nra" }
     RawTexture { id: leH; source: "asset:lid_edge.hmm"; nearest: true }
     readonly property real lidFade: showLid ? 1 : 0
-    PlateSprite { plate: "lid_closed"; s: root.f.lidClosed; st: root.st; lf: root.f; k: root.k; fade: root.lidFade; albedo: lcA; nra: lcN; hmm: lcH }
+    PlateSprite { plate: "lid_closed"; solid: 1; s: root.f.lidClosed; st: root.st; lf: root.f; k: root.k; fade: root.lidFade; albedo: lcA; nra: lcN; hmm: lcH }
     PlateSprite { plate: "lid_edge"; s: root.f.lidEdge; st: root.st; lf: root.f; k: root.k; fade: root.lidFade; albedo: leA; nra: leN; hmm: leH }
-    PlateSprite { plate: "lid_open"; s: root.f.lidOpen; st: root.st; lf: root.f; k: root.k; fade: root.lidFade; albedo: loA; nra: loN; hmm: loH }
+    PlateSprite { plate: "lid_open"; solid: 1; s: root.f.lidOpen; st: root.st; lf: root.f; k: root.k; fade: root.lidFade; albedo: loA; nra: loN; hmm: loH }
 
     // ---- Launch toggle (A05) ----
     RawTexture { id: thA; source: "asset:housing.albedo" } RawTexture { id: thN; source: "asset:housing.nra" }

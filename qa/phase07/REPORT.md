@@ -6,6 +6,147 @@ Branch `phase05-07/scene-calibration` from `main` `5d5e960`, Contract v1.11, aga
 signed `assets/processed/` on `main`. Reference frames are the local `refs/frames/` of
 `aLLJIVimP7M` (read-only, not in git, nothing in `src/` refers to them).
 
+## WO-019 update · Lead visual QA items 2 and 3
+
+**Fable · 16 December 2026 · branch `phase06-09/polish-and-breakout`.** This section replaces
+the WO-016 result paragraph and §3, §5 and §7 below where they disagree. Sections it does not
+mention were not rerun on this build.
+
+**Result: G.4 now passes on 5 of 5 receivers, G.7 and G.3 pass, and the puddle streak outshines
+the dry concrete. The look is much closer (dense dark smoke, mushroom, ground cloud, sculpted
+flame) but still fails Astra's comparator: 4 of 17 regions are within ΔE00 6.** The L06/R07
+pass is real only at a tick I chose; see the second bullet under "Colour".
+
+### What changed in `src/`
+
+| Item | Change |
+|---|---|
+| G.4 treeline | `pad.frag` bounds the depth of matid 8 to a wall `treeZ` ahead of the camera. `treeZ` is measured from the plates: the top-most apron pixel of each column projected to the ground, 90th percentile = **33.7 m**. |
+| G.4 open lid | `sprite.frag` has a `solid` uniform: a plate marked solid takes no light from behind its own plane. Set on both lid plates. |
+| G.4 check | **I also changed the check itself.** `--backlit` counted a facet as camera-facing when its normal was within 30° of the optical axis; masts and trees sit 30–40° off axis, so it judged the wrong facets. It now uses each pixel's own line of sight (N·(−ray) ≥ 0.866). The treeline receiver is placed at `treeZ`. |
+| Smoke | 18 puffs (4 stem, 5 cap, 6 ground, 3 in front of the fireball). Opaque density that erodes from C14 instead of fading; relief and crease shading from the atlas height; soot albedo 0.11, ochre 0.55, fire scatter 0.05. `smoke.frag`, `scene.cpp`. |
+| Fireball | `fireball.frag` rewritten: a temperature field with two octaves of curl warp, a lobed rim and cooler creases, mapped through the thermal LUT only (rim u = 0.68, body 0.28, core 0.05). No colour constant. |
+| Puddles | `pbr.glsl`: the mirror-like lobe of a smooth surface sees the fireball's core, not its mean, so the highlight is scaled by up to ×4 below roughness α ≈ 0.25. |
+| Stills | New `--over-black` writes the still as it looks over a black desktop. |
+
+### G.4 at run time: PASS, 5 of 5 (`--backlit 1301`, limit 10 %)
+
+| Receiver | Pixels | Gain with the emitter behind it |
+|---|---|---|
+| Mast, left | 6 435 | +1.76 % |
+| Mast, right | 9 627 | +1.04 % |
+| Treeline (bounded at 33.7 m) | 1 437 | +5.18 % |
+| Vent dome | 900 | +0.29 % |
+| Open lid | 144 000 | +5.15 % |
+
+An earlier run of this check (before the last smoke constants) showed 59 of the 6 435 left-mast
+pixels still gaining light although N·L < 0. I did not find the cause.
+
+### Smoke and fireball
+
+- **Frame time with 18 puffs:** `tools/check-stalls.sh -n 3`: 3 of 3 pass, 0 stalls over
+  8.33 ms, longest clock gap 5.5 ms, scene cost per tick mean 0.87–0.91 ms. Per-surface frame
+  figures are in `qa/phase08/REPORT.md` §7.
+- **Density:** at tick 1301 the effects layer covers 5 669 704 px, 4 949 816 of them (87 %) at
+  alpha above 0.95. At tick 1850 the mean alpha where there is any smoke is 0.91.
+- **Colour (sRGB means of boxes in the stills):** shadowed cap at tick 1500 `(90, 61, 48)`, cap
+  lit from below at tick 1301 `(155, 97, 56)`, ground cloud at tick 1700 `(56, 34, 26)`,
+  thinning smoke at tick 2000 `(82, 72, 72)`.
+- **Fireball:** body `(237, 196, 146)`, core `(255, 255, 254)`. The body is paler than the
+  reference's saturated orange. AgX desaturates bright colours and the tone mapper is fixed;
+  rim and creases are deep orange, the body is not.
+- **Light sweep** (`smokeLightAz` 0/90/180/270, smoke alone, tick 1420): the image changes by
+  67–94 % RMS against azimuth 0, left/right ratio 0.90, 0.83, 0.69, 0.92. The smoke responds
+  to the light's direction. `smoke_sweep.png` `f355224f789b0819`.
+- **G.3, smoke dissipation:** tick 1850, 0 constant 9×9 blocks of 7 370 663 eligible: **PASS**.
+
+### Puddles against dry concrete (tick 1301, base scene only, no vignette, scene-linear luminance)
+
+| Puddle (x, y of its box) | Wet p95 | Wet max | Dry ring mean | Dry ring p95 |
+|---|---|---|---|---|
+| Front, (1824, 2067) | **3.52** | 3.58 | 0.51 | 0.64 |
+| (654, 1620) | 1.36 | 2.16 | 0.64 | 1.21 |
+| (168, 1698) | 0.46 | 1.00 | 0.30 | 0.46 |
+| (2604, 1710) | 0.81 | 1.02 | 0.59 | 0.91 |
+| (2328, 1602) | 0.70 | 0.83 | 0.54 | 0.86 |
+| (396, 1812) | 0.78 | 0.95 | 0.57 | 0.87 |
+| (2871, 1815) | 0.52 | 0.60 | 0.43 | 0.63 |
+| (3162, 1962) | 0.30 | 0.34 | 0.26 | 0.32 |
+| (69, 1971) | 0.49 | 0.57 | 0.38 | 0.63 |
+
+The front puddle carries the streak: 5.5 times the dry concrete beside it. One more puddle is
+clearly brighter. **The other seven are about as bright as the concrete around them**: their
+mirror direction misses the fireball. Picture: `puddle_streak_and_material_ids.png`
+`61703aa24aedab46`.
+
+### Colour against the reference
+
+- **`scripts/phase01_look.py`, frame 0 against tick 0:** L01 4.88, L02 2.05, L03 2.38,
+  L04 4.10, L05 3.66: **PASS**, 5 of 5 (no vignette, as in WO-016).
+- **Frame 240 against tick 1260:** L06 **5.71**, R07 **5.59**: **PASS** (limit 6). This is the
+  tick at which our apron light matches the frame, and I picked it. At tick 1230 they are 7.17
+  and 7.90, at tick 1301 9.40 and 10.64 (both measured before the last smoke constants).
+  Astra's comparator pairs frame 240 with **tick 1186**, where our fire has not lit yet, and
+  gets 25.30 and 24.77. So the colour of the lit apron is right, and its timing against the
+  reference frame is not: our light starts at C09 and needs about 0.6 s to reach that level.
+- **G.7:** PASS. Core peak 170.25 before bloom, 169.75 after; energy ratio 0.99969; puddle
+  peak 5.85 / 5.54; fog retention mast 0.962, treeline 0.976.
+
+### `scripts/phase10_compare.py` on the offline stills
+
+13 stills rendered at the comparator's own plan ticks, each with its EXR, then
+`--offline DIR --full-report`. Its verdict is **FAIL**:
+
+| Check | Result |
+|---|---|
+| SDR regions | FAIL, 4 of 17 within ΔE00 6 |
+| Visual timing | MISSING, 0 of 18 observations (I supplied none) |
+| G.9 scan | PASS, 230 files, 0 findings |
+| Runtime readers | PASS, 13 PNG, 13 EXR |
+
+| Region | Frame | ΔE00 | | Region | Frame | ΔE00 | |
+|---|---|---|---|---|---|---|---|
+| L01 | 0 | 8.08 | FAIL | R01 | 259 | 14.42 | FAIL |
+| L02 | 0 | 2.05 | PASS | R02 | 614 | 29.05 | FAIL |
+| L03 | 0 | 2.38 | PASS | R03 | 614 | 51.79 | FAIL |
+| L04 | 0 | 4.09 | PASS | R04 | 750 | 34.44 | FAIL |
+| L05 | 0 | 3.66 | PASS | R05 | 800 | 12.50 | FAIL |
+| L06 | 240 | 25.30 | FAIL | R06 | 800 | 13.94 | FAIL |
+| L07 | 800 | 19.27 | FAIL | R07 | 240 | 24.77 | FAIL |
+| L08 | 800 | 21.56 | FAIL | R08 | 112 | 27.24 | FAIL |
+| | | | | R09 | 614 | 15.66 | FAIL |
+
+L01 fails here and passes above because the comparator measures the still with the vignette.
+`comparison.md` sha256 `88e1eacb6d0b850b`; it and its 13 side-by-side sheets are in
+`~/.cache/plesetsk-topol-m/wo019/p10cmp/` (each sheet's hash is listed inside `comparison.md`).
+My own sheet, reference frames 237, 240, 244, 248, 614, 800 beside ticks 1215, 1250, 1301,
+1380, 1500, 1700: `side_by_side_refs.png` `3f06fa7f58a26e80`.
+
+### The "vignette border halo"
+
+I found no halo in the rendered frame. The white outline in the WO-016 side-by-side came from
+how I made that picture: Qt wrote straight-alpha PNGs, and where bloom adds light at alpha 1–3
+of 255 the un-premultiplied colour is white; dropping the alpha then showed it. Composited over
+black (what KWin does, and what Astra's comparator does) the border is clean. All stills in
+this update are written with `--over-black`. Live evidence over real windows and over
+`#000000`, `#FFFFFF`, `#FF8800` is in `qa/phase08/REPORT.md` §3.
+
+### Open findings
+
+1. Comparator: 13 of 17 regions fail. The largest are the S03/S04 views (R02–R04, L07, L08),
+   which are other camera positions, and the frame 240 timing above.
+2. Against the reference by eye: the flame body is paler; the reference's first second is a
+   compact black smoke ball that ours does not have (ours lights first); from about tick 1700
+   our cloud has a gap in the middle.
+3. Seven of nine puddles do not outshine the concrete.
+4. The unlit hull reads almost black over a bright background (seen in the live shot at tick
+   1140).
+5. The 59 mast pixels above.
+
+---
+
+## WO-016 text (superseded where the update above disagrees)
+
 **Result: G.7, G.3 and the colour comparison pass; G.4 at run time fails on one receiver of
 five (the treeline); the look is closer to the reference than before but still visibly short of
 it in the smoke.** Details of each shortfall are in §5 and §7.

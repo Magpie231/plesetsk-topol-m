@@ -8,6 +8,8 @@ Item {
     property int encoding: 0
     property int transformMode: 0
     property bool testPattern: false
+    property bool alignMarks: false
+    property point alignOffset: Qt.point(0, 0)
     signal triggerClicked()
 
     Pipeline {
@@ -22,6 +24,7 @@ Item {
         haze: scene.frame.haze; hazePx: scene.frame.hazePx
         Loader { anchors.fill: parent; active: scene.ready && !root.testPattern; source: "BaseScene.qml" }
         TestScene { anchors.fill: parent; visible: root.testPattern; emitterIntensity: 2.0 }
+        Loader { anchors.fill: parent; active: root.alignMarks; sourceComponent: AlignMarks { colour: "#00ff00" } }
     }
 
     // The input region is the A05 rectangle only; this area covers it.

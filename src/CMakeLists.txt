@@ -49,6 +49,7 @@ qt_add_resources(plesetsk-topol-m "ptm_qml"
         qml/Pipeline.qml
         qml/Bloom.qml
         qml/TestScene.qml
+        qml/AlignMarks.qml
         qml/WidgetSurface.qml
         qml/OverlaySurface.qml
         qml/SideSurface.qml

@@ -26,11 +26,12 @@ layout(std140, binding = 0) uniform buf {
 };
 layout(binding = 1) uniform sampler2D scene;
 layout(binding = 2) uniform sampler2D bloom;
-// Order matters here. With the dither noise at binding 3 and the flow map at
-// 4, both samplers read the flow map (measured by reading each one back,
-// WO-016; cause not found); in this order each reads its own texture.
+// The dither sampler must not be called `noise`: that is a reserved name in
+// GLSL 150 (noise1..4), the OpenGL shader gets it renamed to `_noise`, Qt's
+// lookup by name then fails and the sampler silently reads unit 0 (WO-018,
+// qa/phase05/AUDIT.md). Bindings 3 and 4 stay as they are.
 layout(binding = 3) uniform sampler2D flow;      // curl flow map; any texture when hazePx is 0
-layout(binding = 4) uniform sampler2D noise;
+layout(binding = 4) uniform sampler2D blueNoiseTex;
 
 vec4 tent(sampler2D s, vec2 uv, vec2 t)
 {
@@ -128,7 +129,7 @@ void main()
     // Wrapped here, not by the sampler: the tile must repeat whatever wrap
     // mode the texture ends up with.
     vec2 nuv = (mod(floor(qt_TexCoord0 * resolution) + floor(r2 * 256.0), 256.0) + 0.5) / 256.0;
-    vec4 u = texture(noise, nuv) * 2.0 - 1.0;
+    vec4 u = texture(blueNoiseTex, nuv) * 2.0 - 1.0;
     vec4 tpdf = sign(u) * (1.0 - sqrt(max(1.0 - abs(u), 0.0)));
     float lsb = 1.0 / (exp2(bitDepth) - 1.0);
 

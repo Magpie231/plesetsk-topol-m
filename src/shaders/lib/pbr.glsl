@@ -28,6 +28,8 @@ float dielectricF0(float matid) { return abs(matid - 1.0) < 0.5 ? 0.02 : 0.04; }
 // Radiance leaving P towards V from one sphere light.
 //   light = (position in camera space, radius m), radiance = its linear RGB radiance
 //   base  = straight linear base colour
+const float kCoreOverMean = 4.0;   // brightest part of the fireball over its mean radiance
+
 vec3 sphereLight(vec3 P, vec3 N, vec3 V, vec4 light, vec3 radiance, vec3 base, float rough, float metal, float f0d)
 {
     vec3 toL = light.xyz - P;
@@ -59,7 +61,12 @@ vec3 sphereLight(vec3 P, vec3 N, vec3 V, vec4 light, vec3 radiance, vec3 base, f
     // Once the centre is behind the surface, only the part of the sphere still
     // above its horizon can reflect: none when the whole sphere is below.
     float above = smoothstep(-sr, 0.0, dot(N, L));
-    vec3 highlight = min(radiance * solid * spec * NdotLs, radiance * F) * above;
+    // `radiance` is the sphere's mean, which is what lights a rough surface.
+    // A near-mirror (the rain film) shows the source itself, and the drawn
+    // fireball's core is several times brighter than its mean (fireball.frag):
+    // the bound follows the core as the lobe narrows.
+    float core = mix(kCoreOverMean, 1.0, smoothstep(0.02, 0.25, a));
+    vec3 highlight = min(radiance * solid * spec * NdotLs, radiance * F) * core * above;
     return radiance * solid * diffuse * NdotL + highlight;
 }
 

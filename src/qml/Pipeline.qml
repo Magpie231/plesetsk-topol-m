@@ -58,7 +58,7 @@ Item {
         anchors.fill: parent
         property var scene: sceneRoot
         property var bloom: bloom.active ? bloom.result : sceneRoot
-        property var noise: noiseTex
+        property var blueNoiseTex: noiseTex
         property var flow: flowTex
         property point impulse: root.impulsePx
         property size canvas: Qt.size(3840, 2160)

@@ -22,6 +22,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 fogCol;         // rgb from the LUT's cold end, a = amount (already capped)
     vec4 vignette;       // feather width as a fraction of the frame: left/right, top, bottom; w = 1 to enable
     float debugView;     // 0 normal, 1 material ids, 2 shadow, 3 bounce
+    float treeZ;         // m: how far ahead of the camera the treeline stands; 0 = unknown
 };
 layout(binding = 1) uniform sampler2D sky;
 layout(binding = 2) uniform sampler2D albedo;
@@ -72,6 +73,17 @@ void main()
         vec4 n = texture(nra, uv);
         vec3 base = pad.rgb / pad.a;
         vec3 P = pointAtHeight(px, data.r, cam, pitch);
+        // Foliage stands near the camera's own height, where placing a pixel
+        // by its baked height is ill-conditioned (a tree could land anywhere
+        // from the apron to the horizon). The treeline is a wall of trees at
+        // one known distance: nothing of that material is further than that.
+        if (treeZ > 0.0 && abs(matid - 8.0) < 0.5) {
+            vec3 r = camRay(px, cam);
+            float ahead = pitch.y * r.y + pitch.x * r.z;          // world forward per unit of ray
+            float tWall = treeZ / max(ahead, 1e-3);
+            float tHere = length(P) / length(r);
+            if (tHere > tWall || tHere <= 0.051) P = r * tWall;
+        }
         vec3 N = plateNormalToCam(n.xy);
         vec3 V = normalize(-P);
         float rough = n.b, metal = data.g, f0 = dielectricF0(matid);

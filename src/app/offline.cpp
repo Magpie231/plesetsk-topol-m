@@ -138,7 +138,7 @@ float FloatFrame::maxValue() const
     return m;
 }
 
-QImage FloatFrame::toImage8() const
+QImage FloatFrame::toImage8(bool overBlack) const
 {
     QImage img(size, QImage::Format_RGBA8888_Premultiplied);
     for (int y = 0; y < size.height(); ++y) {
@@ -146,8 +146,10 @@ QImage FloatFrame::toImage8() const
         const float *src = rgba.data() + size_t(y) * size.width() * 4;
         for (int i = 0; i < size.width() * 4; ++i)
             line[i] = uchar(std::clamp(src[i], 0.0f, 1.0f) * 255.0f + 0.5f);
+        if (overBlack)
+            for (int x = 0; x < size.width(); ++x) line[x * 4 + 3] = 255;
     }
-    return img;
+    return overBlack ? img.convertToFormat(QImage::Format_RGB888) : img;
 }
 
 bool FloatFrame::writeExr(const QString &path) const

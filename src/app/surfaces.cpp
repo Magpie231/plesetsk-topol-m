@@ -103,7 +103,7 @@ bool Surfaces::create()
         qCCritical(lcSurf).noquote() << "hero output" << m_opt.heroOutput << "not found";
         return false;
     }
-    const QVariantMap common{{"testPattern", m_opt.testPattern}};
+    const QVariantMap common{{"testPattern", m_opt.testPattern}, {"alignMarks", m_opt.alignMarks}, {"alignOffset", m_opt.alignOffset}};
 
     m_widget = makeView(m_hero, "ptm-widget", false, false, QUrl("qrc:/qml/WidgetSurface.qml"), common);
     if (!m_widget) return false;

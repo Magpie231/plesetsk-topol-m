@@ -26,6 +26,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 clipEllipse;    // cx, cy, rx, ry of the collar rim (canvas px)
     float clipOn;        // > 0.5: nothing shows below the rim's front arc
     float emissive;      // gain of the plate's own colour where its emissive map is set (0 = the map is not an emissive map)
+    float solid;         // 1 = the plate is a solid slab: a light behind its plane does not reach the visible face
 };
 layout(binding = 1) uniform sampler2D albedo;
 layout(binding = 2) uniform sampler2D nra;
@@ -79,6 +80,11 @@ void main()
         vec3 V = normalize(-P);
         float matid = floor(data.b + 0.5);
         vec3 lit = sphereLight(P, N, V, emitter, emitterCol.rgb, base, nr.b, data.g, dielectricF0(matid));
+        // A solid slab hides a light on its far side from every facet of the
+        // face we see, whatever the facet's own normal (ribs, bolts). The
+        // share of the light's sphere on the viewer's side of the plane counts.
+        float side = (dot(plane.xyz, emitter.xyz) - plane.w) * sign(-plane.w);
+        lit *= mix(1.0, smoothstep(-emitter.w, emitter.w, side), solid);
         // Bounce from the lit apron under the plate (analytic: the apron
         // point below it as a small Lambert emitter).
         vec3 up = upInCam(pitch);

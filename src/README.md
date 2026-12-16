@@ -66,6 +66,12 @@ build/src/plesetsk-topol-m --no-audio --fire-after 3000 --quit-after-sequence --
 # Calibration only: override look constants (names in scenebridge.cpp), e.g. the smoke light sweep.
 build/src/plesetsk-topol-m --offline --tick 1420 --tune smokeLightAz=90 --out sweep.png
 build/src/plesetsk-topol-m --assets DIR --offline --tick 0 --trigger 116 --thrown --out t.png
+# Offline still as it looks over a black desktop (opaque RGB). Without it the PNG is straight
+# RGBA, which cannot hold light that is only added: fire, spill and bloom past the vignette.
+build/src/plesetsk-topol-m --offline --tick 1301 --over-black --out f.png
+build/src/plesetsk-topol-m --offline --tick 1301 --only fx --out fx.png    # one draw list: base or fx
+# Phase 8 alignment: the widget draws green crosses, the overlay magenta ones displaced by dx,dy.
+build/src/plesetsk-topol-m --no-audio --align-marks 7,5
 build/src/plesetsk-topol-m --help
 ```
 
@@ -74,6 +80,16 @@ and the second starts the sequence. `tools/check-stalls.sh` runs full sequences 
 GUI-thread gap over one tick.
 
 `--fire-after` starts a sequence without the two clicks and plays the Click 1 clack 600 ms before it. Audio checks that make no sound: `tools/check-audio.py`.
+
+`tools/install.sh` copies the build, the launcher, `docs/` and the processed assets under a
+prefix (default `~/.local`), writes a systemd user unit and enables it; `--rollback` removes
+exactly what it wrote and puts back any file it replaced, `--status` lists the state,
+`--no-enable` leaves the unit disabled. It never uses sudo.
+
+`tools/check-g8.py` is the full G.8 run: a full-screen catcher window on the hero output,
+200 characters typed and 10 points clicked through uinput while the overlay is live. It takes
+over the keyboard focus and the pointer for about 30 s, and stops at once (exit status 3) when
+somebody else is using them. `tools/focus-smoke.sh` is the part that injects nothing.
 
 `--test-pattern` draws a calibration pattern (ramp, patch, one analytic emitter). It exists for
 the pipeline tests and is not scene content.

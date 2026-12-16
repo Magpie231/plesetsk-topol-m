@@ -12,6 +12,8 @@
 struct SurfaceOptions {
     QString heroOutput;        // from anchors.canvas.output unless overridden
     bool testPattern = false;
+    bool alignMarks = false;          // Phase 8 mapping check
+    QPointF alignOffset;              // the overlay's marks are drawn this far from the widget's
     bool devTrigger = false;   // a click on A05 starts the sequence (scaffold only)
     bool probe = false;        // print one report line for the widget and quit
     bool mapOnDemand = false;  // old behaviour: map the transient surfaces only when needed

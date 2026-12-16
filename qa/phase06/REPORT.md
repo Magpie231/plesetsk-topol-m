@@ -9,6 +9,41 @@ signed `assets/processed/` on `main` (default asset directory, no `--assets`).
 could not verify are the live pointer behaviour of the trigger (no Wayland input-injection tool
 on this host) and the sabot match to S03, which I can only show side by side.
 
+## WO-019 update · lid hinge (Lead visual QA item 1)
+
+**Fable · 16 December 2026 · branch `phase06-09/polish-and-breakout`.** This section replaces
+what the rest of this report says about where the open lid sits. Everything else below is the
+WO-016 text, unchanged and still on the WO-016 build.
+
+**Result: the lid now hinges at the left hinge `A02` and swings left, and both cross-blends
+pass.**
+
+- **Cause.** `P04_lid_open` was drawn through its own content box centred on the sensor, so the
+  open plate sat shifted right of the hinge. `Lid::setOpenPlateBox()` now takes the plate's
+  content box from the manifest and `Lid::pose()` moves the open plate back by that shift
+  (`src/app/scene.cpp`, `scenebridge.cpp`). No asset was changed.
+- **`--lid-blend 427:1022`** (opening, lid plates only): largest pop 2.82 % at tick 445, limit
+  5 %: **PASS**.
+- **`--lid-blend 2362:2542`** (closing): largest pop 3.03 % at tick 2494, limit 5 %: **PASS**.
+- **`test_scene`** passes; `--idle-match` is unchanged at mean ΔE2000 0.014 (limit 2).
+- **Stills** (3840×2160, as seen over a black desktop; PNGs are git-ignored, so sha256 prefixes):
+
+  | File in `qa/phase06/` | Tick | sha256 |
+  |---|---|---|
+  | `lid_t0445.png` | 445 (cross-blend) | `800390542af28aa2` |
+  | `lid_t0600.png` | 600 | `4a5d2c1f026aaaa7` |
+  | `lid_t0760.png` | 760 | `4b9873e1137bb567` |
+  | `lid_t1000.png` | 1000 (open) | `7185841dbd6ff9e5` |
+  | `lid_t2475.png` | 2475 (closing) | `bce42ec3461042cc` |
+  | `lid_left_hinge_vs_S01.png` | reference frames 113, 120, 150, 206 beside the four opening stills | `3455c20dceae28f9` |
+
+  I looked at the sheet: in all four pairs the lid stands on the left of the silo mouth and
+  leans left, as in the reference. I did not measure the lid's angle against the reference.
+- **Not rechecked on this build:** the trigger, the sabots and frame-drop recovery (§2, §4, §5).
+  The offline cue trace was rerun and still passes (C06 −1 tick, C07 and C08 +0).
+
+---
+
 | Phase 6 item | Result |
 |---|---|
 | Trigger per CONTRACT §7.2 | **Part.** State machine passes in the unit test; live hover and clicks not exercised |

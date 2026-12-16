@@ -88,6 +88,7 @@ int main(int argc, char **argv)
         {"sdr", "Do not request an HDR swap chain."},
         {"sdr-transform", "Keep the SDR tone map on an HDR swap chain (calibration only)."},
         {"test-pattern", "Draw the calibration pattern instead of an empty scene."},
+        {"align-marks", "Phase 8: the widget draws green crosses, the overlay magenta ones this many pixels away.", "dx,dy"},
         {"dev-trigger", "A click on A05 starts the sequence (scaffold only)."},
         {"fire-after", "Start the sequence after this many milliseconds.", "ms"},
         {"quit-after-sequence", "Exit when the sequence has returned to idle."},
@@ -102,6 +103,7 @@ int main(int argc, char **argv)
         {"tick", "Offline: 120 Hz tick since C00.", "n", "0"},
         {"size", "Offline: frame size (default: the anchors canvas).", "WxH"},
         {"out", "Offline: tone-mapped, dithered 8-bit PNG.", "file"},
+        {"over-black", "Offline: write --out as it looks over a black desktop (opaque RGB), keeping added light."},
         {"exr", "Offline: scene-linear half-float OpenEXR.", "file"},
         {"stats", "Offline: print scene-linear luminance sum and peak."},
         {"bloom-k", "Offline: force the bloom mix (0 to 0.15) with the emitter at full.", "k"},
@@ -237,7 +239,7 @@ int main(int argc, char **argv)
         if (p.isSet("out")) {
             r.setProperty("encoding", 0);
             const FloatFrame f = r.render();
-            if (!f.valid() || !f.toImage8().save(p.value("out"), "PNG")) rc = 3;
+            if (!f.valid() || !f.toImage8(p.isSet("over-black")).save(p.value("out"), "PNG")) rc = 3;
             else std::printf("frame tick=%d size=%dx%d png=%s\n", seq.tick(), f.size.width(), f.size.height(),
                              qPrintable(p.value("out")));
         }
@@ -359,6 +361,11 @@ int main(int argc, char **argv)
     SurfaceOptions opt;
     opt.heroOutput = p.isSet("hero") ? p.value("hero") : an.output;
     opt.testPattern = p.isSet("test-pattern");
+    if (p.isSet("align-marks")) {
+        const QStringList d = p.value("align-marks").split(',');
+        opt.alignMarks = true;
+        opt.alignOffset = QPointF(d.value(0).toDouble(), d.value(1).toDouble());
+    }
     opt.devTrigger = p.isSet("dev-trigger");
     opt.probe = p.isSet("probe");
     opt.mapOnDemand = p.isSet("map-on-demand");

@@ -16,17 +16,23 @@ constexpr double kLightUShift = 0.45;      // LUT offset of the light colour fro
 constexpr double kFireEdgeUShift = 0.2;    // LUT offset of the fireball's rim
 constexpr double kFogMax = 0.12;          // never above 0.15 (CONTRACT 3.3)
 constexpr double kColdU = 0.97;           // thermal LUT coordinate of cooled smoke
-constexpr double kSmokeAlbedo = 0.19;     // sooty smoke, single-scattering albedo towards the camera
-constexpr double kSmokeOchre = 0.9;      // 0 = neutral grey, 1 = the LUT smoke end's chromaticity
+constexpr double kSmokeAlbedo = 0.11;      // sooty smoke, single-scattering albedo towards the camera
+constexpr double kSmokeOchre = 0.55;     // 0 = neutral grey, 1 = the LUT smoke end's chromaticity
 constexpr double kSmokeAmbient = 1.0;     // sky irradiance gain on the smoke
 constexpr double kSmokeFireScatter = 0.05; // fireball light scattered by the smoke
 constexpr double kSmokeEmissive = 3.0;    // incandescent folds
-constexpr double kSmokeAlpha = 2.4;       // multiplies the plume model's slice opacity
-constexpr double kSmokeClear = 1.0;       // radius, in drawn fireball radii, inside which slices thin out
-constexpr double kSmokeSize = 1.2;        // multiplies the plume model's slice size
+constexpr double kSmokeAlpha = 1.0;       // multiplies the plume model's slice opacity
+constexpr double kSmokeSize = 1.0;        // multiplies the plume model's slice size
 constexpr double kFireGain = 1.0;         // fireball radiance over the LUT value
-constexpr double kFireSize = 1.4;         // drawn fireball radius over the cue's emitter radius
+constexpr double kFireSize = 1.9;         // drawn fireball radius over the cue's emitter radius
 constexpr double kSpillGain = 0.03;       // light added over the desktop
+constexpr double kFireFold = 0.60;        // depth of the cooler creases in the fireball
+constexpr double kFireLobes = 0.55;       // how far the fireball's outline departs from a circle
+constexpr double kFireRimU = 0.68;        // LUT coordinate at the fireball's rim (deep orange)
+constexpr double kFireBodyU = 0.28;       // LUT coordinate of the fireball's body (orange-yellow)
+constexpr double kSmokeCrease = 0.45;     // darkening of the folds between billows
+constexpr double kSmokeRelief = 0.40;     // billow relief shading
+constexpr double kSmokeLitReach = 4.0;    // m from the fire at which its light on the smoke has halved
 constexpr double kSabotStageScale = 0.17; // canvas px per plate px for P07 (the plates carry no scale)
 
 QVector4D v4(const QRectF &r) { return QVector4D(float(r.x()), float(r.y()), float(r.width()), float(r.height())); }
@@ -95,6 +101,7 @@ SceneBridge::SceneBridge(Sequence *seq, const Assets *assets, const Options &opt
         hullBox = m_assets->plate("hull").box.adjusted(2, 2, -2, -2);
     }
     m_lid = Lid(t, m_cam, lidBox.center(), lidBox.width() * 0.5, edgeBox);
+    if (ready()) m_lid.setOpenPlateBox(QRectF(m_assets->plate("lid_open").box));
     m_hull = Hull(t, hullBox.height());
     m_sabots = Sabots(t, m_hull);
     m_plume = Plume(t, m_cam, ready() ? m_assets->flipbookCells() : 24);
@@ -184,6 +191,26 @@ void SceneBridge::buildStage()
                 }
         }
         if (n) apron = QVector3D(float(sum[0] / n), float(sum[1] / n), float(sum[2] / n));
+        // Where the treeline stands: directly behind the apron. The apron's
+        // back edge is the highest concrete or water pixel (material 1 or 2)
+        // in each column, taken to the ground; the trees begin there.
+        {
+            const QImage h = m_assets->image("pad.hmm");
+            std::vector<double> ahead;
+            for (int x = h.width() / 8; x < h.width() * 7 / 8; x += 16) {
+                for (int y = 0; y < h.height(); ++y) {
+                    const int id = int(std::lround(float(reinterpret_cast<const qfloat16 *>(h.constScanLine(y))[x * 4 + 2])));
+                    if (id != 1 && id != 2) continue;
+                    const V3 g = m_cam.onHeight(QPointF((x + 0.5) * double(a.widthPx) / h.width(), y * double(a.heightPx) / h.height()), 0.0);
+                    if (g.z > 1.0 && g.z < 400.0) ahead.push_back(g.z);
+                    break;
+                }
+            }
+            if (!ahead.empty()) {
+                std::sort(ahead.begin(), ahead.end());
+                m_treeZ = ahead[ahead.size() * 9 / 10];      // the edge runs square to the view; ignore stray near columns
+            }
+        }
         // Overcast sky radiance from P00_sky: the top eighth of the plate for
         // the zenith, a band just above the horizon for the low sky.
         const QImage skyImg = m_assets->image("sky.albedo");
@@ -213,15 +240,22 @@ void SceneBridge::buildStage()
     s["apronTint"] = v4(apron, 1);
     s["skyTop"] = v4(skyTop, tune("smokeAmbient", kSmokeAmbient));
     s["skyHorizon"] = v4(skyHorizon, 1);
+    s["treeZ"] = m_treeZ;
     s["smokeAlbedo"] = v4(smoke, 1);
     s["fireScatter"] = tune("smokeFireScatter", kSmokeFireScatter);
     s["emissiveGain"] = tune("smokeEmissive", kSmokeEmissive);
     s["fireGain"] = tune("fireGain", kFireGain);
     s["fireSize"] = tune("fireSize", kFireSize);
+    s["fireFold"] = tune("fireFold", kFireFold);
+    s["fireLobes"] = tune("fireLobes", kFireLobes);
+    s["fireBodyU"] = tune("fireBodyU", kFireBodyU);
+    s["smokeCrease"] = tune("smokeCrease", kSmokeCrease);
+    s["smokeRelief"] = tune("smokeRelief", kSmokeRelief);
     s["spillGain"] = tune("spillGain", kSpillGain);
     m_fogColour = smoke * skyHorizon;      // thin smoke between camera and background scatters the low sky
     s["sabotCount"] = m_sabots.count();
     s["puffCount"] = Plume::kPuffs;
+    s["puffFront"] = Plume::kFrontPuffs;
     m_stage = s;
 }
 
@@ -345,6 +379,7 @@ void SceneBridge::updateFrame()
     f["emitterPx"] = m_plume.emitterPx();
     f["emitterRadiusPx"] = m_plume.emitterRadiusPx(tick);
     f["emitterU"] = ready() ? std::min(1.0, m_assets->kelvinToU(em.kelvin) + tune("fireEdgeUShift", kFireEdgeUShift)) : 0.2;
+    f["fireRimU"] = tune("fireRimU", kFireRimU);
     f["emitterTint"] = ready() ? v4(m_assets->lut(m_assets->kelvinToU(em.kelvin)), 1) : QVector4D();
     f["light"] = em.intensity;
     QVariantList lp, lc;
@@ -366,25 +401,18 @@ void SceneBridge::updateFrame()
     {
         QVariantList list;
         const QPointF e = m_plume.emitterPx();
-        const double fireR = m_plume.emitterRadiusPx(tick) * tune("fireSize", kFireSize);
-        // Flame stays opaque well below peak light: full clearing from a fifth of it.
-        const double burn = std::clamp(em.intensity / 0.2, 0.0, 1.0);
         for (const Puff &p : m_plume.puffs(tick)) {
             QVariantMap m;
             const double half = 0.5 * std::max(p.sizePx * tune("smokeSize", kSmokeSize), 1.0);
             m["rect"] = p.alpha > 0 ? v4(QRectF(p.posPx.x() - half, p.posPx.y() - half, 2 * half, 2 * half)) : v4(none);
             m["frame"] = p.frame;
             m["rotation"] = p.rotation;
-            // Inside the fireball there is flame, not cooled smoke: a slice
-            // centred there thins out while the emitter burns, so that it
-            // cannot stand in front of the core as an unlit patch.
-            const double reach = std::max(1.0, fireR * tune("smokeClear", kSmokeClear));
-            const double dist = std::hypot(p.posPx.x() - e.x(), p.posPx.y() - e.y()) / reach;
-            const double outside = std::clamp((dist - 0.45) / 0.75, 0.0, 1.0);
-            const double keep = 1.0 - burn * (1.0 - outside * outside * (3.0 - 2.0 * outside));
-            m["alpha"] = std::min(1.0, p.alpha * keep * tune("smokeAlpha", kSmokeAlpha));
+            m["alpha"] = std::min(1.0, p.alpha * tune("smokeAlpha", kSmokeAlpha));
             m["heat"] = p.heat;
-            m["lit"] = p.lit;
+            // The fire's light falls off with distance from it: the cap, high
+            // above, is mostly lit by the sky.
+            const double away = std::hypot(p.posPx.x() - e.x(), p.posPx.y() - e.y()) / std::max(1.0, tune("smokeLitReach", kSmokeLitReach) * a.pxPerM);
+            m["lit"] = p.lit / (1.0 + away * away);
             m["seed"] = p.seed;
             // The fireball sits inside the column: light arrives from its
             // direction on screen and from behind the slice.

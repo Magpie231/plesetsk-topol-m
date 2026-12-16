@@ -14,7 +14,10 @@ struct FloatFrame {
     bool valid() const { return !rgba.empty(); }
     double luminanceSum() const;
     float maxValue() const;
-    QImage toImage8() const;                    // values are display-encoded
+    // Values are display-encoded and premultiplied. `overBlack` gives what the
+    // frame looks like over a black desktop (opaque): a straight-alpha PNG
+    // cannot hold light that is only added (fire, spill, bloom past the vignette).
+    QImage toImage8(bool overBlack = false) const;
     bool writeExr(const QString &path) const;   // values are scene-linear
 };
 
