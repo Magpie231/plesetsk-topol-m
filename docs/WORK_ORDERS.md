@@ -1,6 +1,6 @@
 # WORK_ORDERS — Lead Dispatch Board
 
-> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.11
+> **Owner:** Project Lead (`Magpie231`) · **Updated:** 2026-12-16 · **Contract:** [`CONTRACT.md`](CONTRACT.md) v1.12
 > **Authority:** This file is the canonical work-order queue on `main`. Only the Lead edits this file and flips statuses (`OPEN` → `IN_REVIEW` → `DONE`).
 
 ## How Agents Scan for Work Orders
@@ -38,7 +38,8 @@ When prompted to *"scan gh for outstanding work orders"*:
 | [WO-016](#wo-016) | **Fable** | 5–7 (Sign-off) | **IN_REVIEW** | `phase05-07/scene-calibration` | Phase 4 | Phase 5 ready for Astra audit (`4e40213`, `WO-018`); Lead visual QA found 4 Phase 6–7 fixes (`P04` hinge shift, G.4 treeline, smoke/fireball realism, vignette rim) rolled into `WO-019` |
 | [WO-017](#wo-017) | **Astra 6.3** | 10 (Audit Prep) | **DONE** | `phase10/audit-prep` | Phase 4, WO-015 | `scripts/phase10_compare.py` + `phase10_checks.py` + locked audio test fix merged to `main` (`787c938`: 10/10 + 14/14 tests pass) |
 | [WO-018](#wo-018) | **Astra 6.3** | 5 (Audit) | **DONE** | `phase05/audit` | WO-016 | Phase 5 audit merged (`16fb51a`): 8/10 pass, root-caused GLSL 150 `noise`→`_noise` rename (`blueNoiseTex` fix added to `WO-019`); idle GPU retry queued once Fable finishes `WO-019` |
-| [WO-019](#wo-019) | **Fable** | 6–9 (Polish, Breakout, Audio & Installer, **P1**) | **OPEN** | `phase06-09/polish-and-breakout` | WO-016, WO-017, WO-018 | Fold in `WO-018` `noise`→`blueNoiseTex` fix, finish `qa/phase08–09/REPORT.md` + `tools/install.sh` test, commit & push `phase06-09/polish-and-breakout` |
+| [WO-019](#wo-019) | **Fable** | 6–9 (Polish, Breakout, Audio & Installer) | **IN_REVIEW** | `phase06-09/polish-and-breakout` | WO-016, WO-017, WO-018 | Pushed (`f891f09`): `blueNoiseTex` fix, left-hinge `P04`, 5/5 G.4, dense smoke/fireball, Phases 8–9 reports & `tools/install.sh` — awaiting Astra audit (`WO-020`) |
+| [WO-020](#wo-020) | **Astra 6.3** | 5–9 (Unified Audit, **P1**) | **OPEN** | `phase05-09/audit` | WO-019 | Independent quiet-GPU audit of `origin/phase06-09/polish-and-breakout` (`f891f09`): Phase 5 delta (`blueNoiseTex` + idle GPU) & Phases 6–9 (`qa/phase05–09/AUDIT.md`) |
 
 ---
 
@@ -600,10 +601,10 @@ While Fable executes Phases 5–7 live calibration (`WO-016`), build and unit-te
 ---
 
 ## WO-019
-- **Assignee:** **Fable** (**Priority 1**)
-- **Auditor:** **Astra 6.3** (Phases 6–9 independent audit once pushed)
+- **Assignee:** **Fable**
+- **Auditor:** **Astra 6.3** (`WO-020`)
 - **Phase:** Phases 6–7 Lead Visual/Gate Fixes + Phases 8–9 Breakout, Audio Lock & `tools/install.sh`
-- **Status:** `OPEN`
+- **Status:** `IN_REVIEW` (`f891f09` on `phase06-09/polish-and-breakout` — `blueNoiseTex` fix, left-hinge `P04` 2.82%/3.03%, 5/5 G.4 back-lit, dense soot/fireball, Phases 8–9 reports & `tools/install.sh` rollback verified; awaiting Astra solo-GPU audit under `WO-020`)
 - **Base / Branch:** `phase05-07/scene-calibration` (`4e40213`, merge latest `main` to pull in `scripts/phase10_compare.py`) → `phase06-09/polish-and-breakout`
 - **Allowed Paths:** `src/`, `tools/`, `qa/phase06/REPORT.md`, `qa/phase07/REPORT.md`, `qa/phase08/REPORT.md`, `qa/phase09/REPORT.md` (do **NOT** touch `docs/`, `scripts/`, or `assets/`)
 - **Governing Specs:** `CONTRACT.md` §1–§8, §10 (v1.11); `TIMELINE_CUES.md` §4–§5; `QA_GATES.md` Phases 6–9, G.1–G.10
@@ -635,3 +636,35 @@ Lead inspected `qa/phase05/stage_t0000.png` (Phase 5 looks great and is in Astra
 ### Verification & Handoff
 - Clean Ninja build (0 warnings), 4/4 `ctest`, 12/12 `check-cues.py`, 23/23 `check-audio.py`, 3/3 `check-stalls.sh` (0 stalls > 8.33 ms), G.9 Ban List grep (`0` hits), and updated `qa/phase06/REPORT.md`, `qa/phase07/REPORT.md`, `qa/phase08/REPORT.md`, `qa/phase09/REPORT.md`.
 - Commit (`src/`, `tools/`, `qa/phase06–09/REPORT.md` only) and push `phase06-09/polish-and-breakout` to `origin`.
+
+---
+
+## WO-020
+- **Assignee:** **Astra 6.3** (Independent Auditor, **Priority 1** — Fable held on standby so host GPU stays quiet)
+- **Phase:** Phases 5–9 — Unified Independent Audit (`qa/phase05/AUDIT.md` delta + `qa/phase06–09/AUDIT.md`)
+- **Status:** `OPEN`
+- **Base / Branch:** `main` (Contract v1.12) → `phase05-09/audit`
+- **Allowed Paths:** `qa/phase05/AUDIT.md` (append delta), `qa/phase06/AUDIT.md`, `qa/phase07/AUDIT.md`, `qa/phase08/AUDIT.md`, `qa/phase09/AUDIT.md` (append-only; do **NOT** modify `src/`, `tools/`, `assets/`, `docs/`, `scripts/`, or `REPORT.md`)
+- **Audited Commit:** `origin/phase06-09/polish-and-breakout` @ `f891f09` (Contract v1.12)
+- **Governing Specs:** `CONTRACT.md` §1–§8, §10 (v1.12); `TIMELINE_CUES.md` §4–§5; `QA_GATES.md` Phases 5–9, G.1–G.10
+
+### Independent Audit Tasks (Non-Disruptive: Zero DAC Audio, Zero uinput Typing)
+Build `origin/phase06-09/polish-and-breakout` (`f891f09`) cleanly in a detached worktree (using the unpacked PipeWire header setup from `WO-018`) and audit Phases 5 through 9 while Fable is idle so `black`'s GPU is uncontended:
+
+1. **G.1 Ownership & G.9 Ban List:**
+   - Verify `3e04e25..f891f09` touches only `src/`, `tools/`, and `qa/phase05–09/REPORT.md`.
+   - Run `phase10_checks.scan` and `git grep` over `src/` (`0` hits) and verify clean Ninja build (0 warnings), `ctest` (4/4), and `tools/check-cues.py` (12/12).
+2. **Phase 5 Delta (`qa/phase05/AUDIT.md`, append delta):**
+   - Re-run `apitrace` on offline OpenGL (`--offline --tick 0`) to confirm `blueNoiseTex` returns a valid uniform location, explicitly binds unit 4 with `GL_NEAREST`/`GL_REPEAT`, and passes G.3 banding (`0` constant blocks on `sky` & `vignette`).
+   - Re-run the **G.6 idle GPU increase (`< 2 %`)** check (`gpu_busy_percent` at 10 Hz × 60 s, idle vs stopped) now that no other agent is rendering, and record the clean baseline/delta + Auditor sign-off citing `f891f09` (noting manual desktop right-click check remains a Lead check).
+3. **Phase 6 Audit (`qa/phase06/AUDIT.md`):**
+   - Independently run `--lid-blend 427:1022` & `--lid-blend 2362:2542` (confirm `≤ 5 %` both opening and closing), visually verify left-hinge `P04` alignment against `S01` (`A02` left) and single thrown lever (`P08`/`P11`), run `--cue-trace` (`C00`–`C08` within `tol_ticks`), verify bit-identical determinism on two `--offline --tick 1200` PNG+EXR renders, and verify `--inject-stall 600:50` recovery.
+4. **Phase 7 Audit (`qa/phase07/AUDIT.md`):**
+   - Independently run `--backlit 1301` (confirm **5/5 receivers pass `≤ 10 %`**, including treeline `matid == 8` and open lid), render `C10` pre/post-bloom & fog-on/off EXRs and run `scripts/audit_runtime_gates.py --check-g7` (confirm core `> 1.0`, puddle `> 1.0`, bloom energy `∈ [0.98, 1.02]`, fog contrast `≥ 85 %`), run `audit_runtime_gates.py --check-g3` on tick `1850` smoke dissipation (`< 0.5 %`), verify `smokeLightAz` directional sweep (`0/90/180/270`), verify `phase01_look.py` (`f0000` + `f0240`) and `scripts/phase10_compare.py` on offline milestones, and record honest 1:1 visual notes for Lead before Phase 10.
+5. **Phase 8 Audit (`qa/phase08/AUDIT.md`):**
+   - Verify no double draw (`c10_fx_only` + `c10_base_only` vs full frame), spill G.3 banding (`0` constant blocks via `audit_runtime_gates.py --check-g3`), offline overlay RGBA halo check over `#000000`/`#FFFFFF`/`#FF8800`, side-flash inner-edge geometry & dither check, `tools/focus-smoke.sh` (0 activations, 0 focus enters, `A05`-only input), `tools/check-stalls.sh -n 3` (0 stalls > 8.33 ms, 0 dormant frames post-`C17`), and note that full uinput `tools/check-g8.py` + `C12` 24-tick smooth fade (v1.12) will execute during the dedicated Phase 10 hands-off desktop window.
+6. **Phase 9 Audit (`qa/phase09/AUDIT.md`):**
+   - Independently run `tools/check-audio.py` (23/23 on remastered Plesetsk stems, null sink only — **do not play audible DAC audio**), verify sink-monitor mix true peak `≤ −1.0 dBTP`, verify `--audio-probe` (`L_audio`), verify `clock.min-quantum` unchanged (`1024`), verify `test_audio` micro-impulse (`150 ms`, `≤ 4 px`, deterministic), and independently run `tools/install.sh` + `--status` + `systemd-analyze --user verify` + `--rollback` in a clean scratch prefix (confirming byte-identical render from installed binary and clean restoration). Note G.10 capture/loopback remains queued for the user-approved Phase 10 audible capture window.
+
+### Handoff
+Commit `qa/phase05–09/AUDIT.md` on `phase05-09/audit`, push to `origin`, and report verdict summary to Lead.
